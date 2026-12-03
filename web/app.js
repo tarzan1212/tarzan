@@ -119,6 +119,9 @@ async function seedDAP() {
   await loadAll(); route();
 }
 
+const LINE_COLORS = ['#2F5BE0', '#0B8A4F', '#C45F00', '#7C3FD0', '#0A7E94', '#D13438'];
+const lineColor = (i) => LINE_COLORS[i % LINE_COLORS.length];
+
 function viewHome() {
   const cert = S.certs.find((c) => c.id === S.certId);
   if (!cert) {
@@ -133,12 +136,12 @@ function viewHome() {
     let done = 0, lq = 0, ls = 0;
     const cells = sts.map((s, si) => {
       const st = stationStat(s); lq += st.total; ls += st.solved; if (st.status === 'done') done++;
-      const lc = si === 0 ? 'transparent' : (st.status !== 'todo' ? 'var(--blue)' : 'var(--line2)');
-      const rc = si === sts.length - 1 ? 'transparent' : (st.status === 'done' ? 'var(--blue)' : 'var(--line2)');
+      const lc = si === 0 ? 'transparent' : (st.status !== 'todo' ? 'var(--lc)' : 'var(--line2)');
+      const rc = si === sts.length - 1 ? 'transparent' : (st.status === 'done' ? 'var(--lc)' : 'var(--line2)');
       return `<button class="st ${st.status} ${S.selStation === s.id ? 'sel' : ''}" data-st="${s.id}" aria-label="${esc(l.name)} ${esc(s.name)} 역, ${st.solved}/${st.total}문제"><i class="l" style="background:${lc}"></i><i class="r" style="background:${rc}"></i><span class="node"><i></i></span><span class="nm">${esc(s.name)}</span><span class="sb">${st.solved}/${st.total}</span></button>`;
     }).join('');
     tq += lq; ts += ls; td += done; tst += sts.length;
-    return `<section class="card line-card"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}호선 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
+    return `<section class="card line-card" style="--lc:${lineColor(li)}"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}호선 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
   }).join('');
   const sel = S.stations.find((s) => s.id === S.selStation);
   let aside = `<div class="mute small">역을 누르면 자세한 내용을 볼 수 있어요.</div>`;
@@ -193,7 +196,7 @@ function viewSolve() {
     if (a) { if (k + 1 === q.answer) { cls = 'ok'; mark = '정답'; } else if (k + 1 === a.picked) { cls = 'bad'; mark = '내 선택'; } }
     return `<button class="opt ${cls}" data-pick="${k + 1}" ${a ? 'disabled' : ''}><span class="n">${k + 1}</span><span style="flex:1">${esc(t)}</span><b class="xs" style="color:${cls === 'ok' ? 'var(--ok)' : 'var(--bad)'}">${mark}</b></button>`;
   }).join('');
-  const extra = a ? `<div class="card col" style="gap:8px"><b style="color:var(--blue2)" class="small">${a.correct ? '정답이에요!' : '아쉬워요'} · 해설</b><div class="small" style="line-height:1.6;color:#C4CAD8">${esc(q.explanation || '해설이 없어요.')}</div></div>
+  const extra = a ? `<div class="card col" style="gap:8px"><b style="color:var(--blue2)" class="small">${a.correct ? '정답이에요!' : '아쉬워요'} · 해설</b><div class="small" style="line-height:1.6;color:var(--sub)">${esc(q.explanation || '해설이 없어요.')}</div></div>
   <div class="pills" role="group" aria-label="자기 평가"><button class="pill" data-rate="hard">어려워요</button><button class="pill" data-rate="unsure">애매해요</button><button class="pill" data-rate="known">외웠어요</button></div>
   <button class="btn pri" id="next">${R.i + 1 >= R.qs.length ? '결과 보기' : '다음 문제'}</button>` : '';
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
@@ -273,7 +276,7 @@ function viewRegister() {
   <div class="grid2"><div class="field"><label for="rc">자격증</label><select id="rc">${certOpt}</select></div><div class="field"><label for="rl">노선</label><select id="rl"></select></div></div>
   <div class="field"><label for="rs">역</label><select id="rs"></select></div>
   <div class="field"><label for="rb">문제 본문</label><textarea id="rb" rows="3" required></textarea></div>
-  <fieldset style="border:0;padding:0;margin:0" class="col"><legend class="small" style="font-weight:700;color:#C4CAD8;margin-bottom:6px">보기와 정답</legend>
+  <fieldset style="border:0;padding:0;margin:0" class="col"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
   ${[1, 2, 3, 4].map((n) => `<div style="display:flex;gap:10px;align-items:center"><input type="radio" name="ans" value="${n}" id="a${n}" ${n === 1 ? 'checked' : ''} style="width:24px;height:24px;flex:none" aria-label="${n}번이 정답"><input id="o${n}" required aria-label="보기 ${n}" placeholder="보기 ${n}"></div>`).join('')}</fieldset>
   <div class="field"><label for="re">해설</label><textarea id="re" rows="2"></textarea></div>
   <div class="grid2"><div class="field"><label for="rd">난이도</label><select id="rd">${[1, 2, 3, 4, 5].map((d) => `<option ${d === 3 ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:44px"><input type="checkbox" id="ri" style="width:22px;height:22px"> 중요 문제로 표시</label></div></div>
