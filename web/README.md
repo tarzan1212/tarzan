@@ -16,3 +16,10 @@
 
 ## 아직 없는 기능
 - AI 문제 생성(서버 함수 필요), 배지 화면
+
+## AI 문제 생성
+- 화면: `#/generate` (문제 등록 > AI 생성)
+- 서버 함수: `supabase/functions/generate-questions` (Supabase Edge Function, JWT 검증 켜짐)
+- AI 키는 Supabase 대시보드 Edge Functions > Secrets에 `ANTHROPIC_API_KEY`로 직접 입력합니다. 코드와 이 저장소에는 키를 넣지 않습니다.
+- 하루 한도는 서버가 계산하며, 설정값과 무관하게 최대 100문제입니다.
+- 정답 번호는 AI가 정하지 않고 서버가 1~4번에 고르게 배치합니다.

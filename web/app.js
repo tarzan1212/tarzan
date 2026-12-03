@@ -77,8 +77,9 @@ const curLines = () => S.lines.filter((l) => l.certification_id === S.certId);
 
 // ---------- 공통 화면 조각 ----------
 function shell(active, body) {
-  const nav = [['#/', '노선도'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
-    .map(([h, t]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${t}</a>`).join('');
+  const act = (active === '#/register' || active === '#/csv') ? '#/generate' : active;
+  const nav = [['#/', '노선도'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/generate', '문제 등록'], ['#/settings', '설정']]
+    .map(([h, t]) => `<a href="${h}" class="${act === h ? 'on' : ''}">${t}</a>`).join('');
   $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="chip">연속 ${streakDays()}일</span></header><main class="wrap">${body}</main>`;
 }
 function certChips() {
@@ -268,7 +269,7 @@ function viewRegister() {
   const firstLine = pre ? pre.line_id : (lines[0] && lines[0].id);
   const certOpt = S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>문제 등록</h1>
-  <div class="pills"><a class="pill on" href="#/register">직접 등록</a><a class="pill" href="#/csv">CSV 가져오기</a></div>
+  <div class="pills"><a class="pill" href="#/generate">AI 생성</a><a class="pill on" href="#/register">직접 등록</a><a class="pill" href="#/csv">CSV 가져오기</a></div>
   ${!S.certs.length ? '<div class="card mute">먼저 홈에서 노선을 만들어 주세요.</div>' : `<form class="card col" id="rf" style="gap:16px">
   <div class="grid2"><div class="field"><label for="rc">자격증</label><select id="rc">${certOpt}</select></div><div class="field"><label for="rl">노선</label><select id="rl"></select></div></div>
   <div class="field"><label for="rs">역</label><select id="rs"></select></div>
@@ -305,9 +306,87 @@ function viewRegister() {
   };
 }
 
+
+// ---------- AI 생성 ----------
+S.gen = { mode: 0, count: 4, drafts: [], remaining: null, busy: false };
+
+async function viewGenerate() {
+  const params = new URLSearchParams((location.hash.split('?')[1] || ''));
+  const pre = S.stations.find((s) => s.id === Number(params.get('station')));
+  if (pre) { const l = S.lines.find((x) => x.id === pre.line_id); if (l) S.certId = l.certification_id; }
+  const G = S.gen;
+  const certOpt = S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  const limit = S.settings.daily_gen_limit != null ? S.settings.daily_gen_limit : 30;
+  const draftHtml = G.drafts.map((d, i) => {
+    const opts = d.options.map((t, k) => `<div class="opt ${k + 1 === d.answer ? 'ok' : ''}" style="cursor:default;min-height:0;padding:9px 12px;font-size:14px"><span class="n">${k + 1}</span><span style="flex:1">${esc(t)}</span><b class="xs" style="color:var(--ok)">${k + 1 === d.answer ? '정답' : ''}</b></div>`).join('');
+    const badge = d.status === 'saved' ? ['저장 예정', 'var(--ok)'] : d.status === 'dropped' ? ['버림', 'var(--mute)'] : ['검수 전', 'var(--blue2)'];
+    return `<article class="card col" style="gap:10px;opacity:${d.status === 'dropped' ? .45 : 1}"><div style="display:flex"><b class="xs" style="color:var(--blue2);flex:1">Q${i + 1}</b><span class="xs" style="font-weight:700;color:${badge[1]}">${badge[0]}</span></div><div class="q" style="font-size:17px">${esc(d.body)}</div><div class="col" style="gap:8px">${opts}</div><div class="small" style="color:#C4CAD8;line-height:1.6">${esc(d.explanation)}</div>${d.evidence ? `<div class="xs mute" style="border-left:3px solid var(--line2);padding-left:10px">근거 · ${esc(d.evidence)}</div>` : ''}
+    <div class="pills"><button class="btn sm ${d.status === 'saved' ? '' : 'pri'}" data-gs="${i}">${d.status === 'saved' ? '저장 취소' : '저장'}</button><button class="btn sm" data-gd="${i}">${d.status === 'dropped' ? '되살리기' : '버림'}</button></div></article>`;
+  }).join('');
+  const dist = [0, 0, 0, 0]; G.drafts.forEach((d) => dist[d.answer - 1]++);
+  const nSave = G.drafts.filter((d) => d.status === 'saved').length;
+  shell('#/generate', `<div class="col" style="gap:16px"><h1>문제 등록</h1>
+  <div class="pills"><a class="pill on" href="#/generate">AI 생성</a><a class="pill" href="#/register">직접 등록</a><a class="pill" href="#/csv">CSV 가져오기</a></div>
+  ${!S.certs.length ? '<div class="card mute">먼저 홈에서 노선을 만들어 주세요.</div>' : `<div class="row"><form class="card col" id="gf2" style="flex:1 1 340px;max-width:460px;gap:16px">
+  <div class="pills"><button type="button" class="pill ${G.mode === 0 ? 'on' : ''}" data-m="0">주제로 생성</button><button type="button" class="pill ${G.mode === 1 ? 'on' : ''}" data-m="1">내 자료로 생성</button></div>
+  <div class="grid2"><div class="field"><label for="gc">자격증</label><select id="gc">${certOpt}</select></div><div class="field"><label for="gl">노선</label><select id="gl"></select></div></div>
+  <div class="field"><label for="gs">역</label><select id="gs"></select></div>
+  ${G.mode === 1 ? `<div class="field"><label for="gsrc">내 자료 붙여넣기 (최대 12,000자)</label><textarea id="gsrc" rows="7" maxlength="12000" placeholder="강의 노트나 요약본을 붙여 넣으면 그 내용에서만 문제를 만들어요."></textarea><div class="xs okc" style="margin-top:6px">자료 기반 생성은 근거 문장이 함께 나와요.</div></div>` : `<div class="small" style="border:1px solid var(--line2);border-radius:12px;padding:12px 14px;line-height:1.55;color:#C4CAD8">자료 없이 만들면 정답이 틀릴 수 있어요. 가능하면 내 자료로 생성을 권해요.</div>`}
+  <div><div class="small" style="font-weight:700;color:#C4CAD8;margin-bottom:6px">문제 수</div><div class="pills">${[4, 8, 12].map((n) => `<button type="button" class="pill ${G.count === n ? 'on' : ''}" data-c="${n}">${n}문제</button>`).join('')}</div></div>
+  <div class="field"><label for="gd">난이도</label><select id="gd">${[1, 2, 3, 4, 5].map((d) => `<option ${d === 3 ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+  <div class="col" style="gap:8px;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:14px 16px"><div style="display:flex" class="small"><b style="flex:1">오늘 생성 한도</b><b style="color:var(--blue2)" id="gq">확인 중…</b></div><div class="bar"><i id="gqb" style="width:0%"></i></div><div class="xs mute">한도는 비용과 남용을 막기 위한 제한이에요. 자정에 초기화돼요.</div></div>
+  <div class="err" id="ge"></div><button class="btn pri" type="submit" id="gbtn" ${G.busy ? 'disabled' : ''}>${G.busy ? '만드는 중… (최대 1분)' : '초안 만들기'}</button></form>
+  <section class="col" style="flex:2 1 420px;min-width:0;gap:14px" aria-label="생성된 초안"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="flex:1">생성된 초안</h2>${G.drafts.length ? `<span class="xs mute" style="border:1px solid var(--line);border-radius:12px;padding:6px 12px">정답 분포 1번 ${dist[0]} · 2번 ${dist[1]} · 3번 ${dist[2]} · 4번 ${dist[3]}</span>` : ''}</div>
+  ${draftHtml || '<div class="card mute small">조건을 정하고 초안 만들기를 누르세요. 만든 문제는 검수 후 저장한 것만 문제은행에 들어가요.</div>'}
+  ${G.drafts.length ? `<div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-color:var(--blue)"><span class="small" style="flex:1;color:#C4CAD8">검수가 끝난 문제만 선택한 역에 들어가요.</span><button class="btn pri" id="gsave" ${nSave ? '' : 'disabled'}>${nSave}문제 저장</button></div>` : ''}</section></div>`}</div>`);
+  if (!S.certs.length) return;
+  const fl = () => { const cid = Number(document.getElementById('gc').value); const ls = S.lines.filter((l) => l.certification_id === cid); document.getElementById('gl').innerHTML = ls.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join(''); if (pre && ls.find((l) => l.id === pre.line_id)) document.getElementById('gl').value = pre.line_id; fs(); };
+  const fs = () => { const lid = Number(document.getElementById('gl').value); document.getElementById('gs').innerHTML = S.stations.filter((s) => s.line_id === lid).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''); if (pre && pre.line_id === lid) document.getElementById('gs').value = pre.id; };
+  document.getElementById('gc').onchange = fl; document.getElementById('gl').onchange = fs; fl();
+  document.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { G.mode = Number(b.dataset.m); viewGenerate(); });
+  document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { G.count = Number(b.dataset.c); viewGenerate(); });
+  document.querySelectorAll('[data-gs]').forEach((b) => b.onclick = () => { const d = G.drafts[Number(b.dataset.gs)]; d.status = d.status === 'saved' ? 'review' : 'saved'; viewGenerate(); });
+  document.querySelectorAll('[data-gd]').forEach((b) => b.onclick = () => { const d = G.drafts[Number(b.dataset.gd)]; d.status = d.status === 'dropped' ? 'review' : 'dropped'; viewGenerate(); });
+  // 한도 표시
+  const showQuota = (remaining) => { const used = Math.max(0, limit - remaining); document.getElementById('gq').textContent = `남은 ${remaining} / ${limit}문제`; document.getElementById('gqb').style.width = Math.min(100, Math.round(used / limit * 100)) + '%'; };
+  if (G.remaining != null) showQuota(G.remaining);
+  else sb.from('gen_usage').select('used').eq('day', localDay(new Date())).maybeSingle().then((r) => { G.remaining = Math.max(0, limit - (r.data ? r.data.used : 0)); if (document.getElementById('gq')) showQuota(G.remaining); });
+  document.getElementById('gf2').onsubmit = async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('ge'); err.textContent = '';
+    const sid = Number(document.getElementById('gs').value);
+    if (!sid) { err.textContent = '역을 선택해 주세요.'; return; }
+    const body = { station_id: sid, count: G.count, difficulty: Number(document.getElementById('gd').value), mode: G.mode === 1 ? 'source' : 'topic' };
+    if (G.mode === 1) { body.source_text = document.getElementById('gsrc').value; if (body.source_text.trim().length < 50) { err.textContent = '자료를 50자 이상 붙여 넣어 주세요.'; return; } }
+    G.busy = true; G.stationId = sid; document.getElementById('gbtn').disabled = true; document.getElementById('gbtn').textContent = '만드는 중… (최대 1분)';
+    try {
+      const { data, error } = await sb.functions.invoke('generate-questions', { body });
+      if (error) {
+        let msg = error.message;
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; if (j && j.remaining != null) G.remaining = j.remaining; } catch (_) { /* 본문 없음 */ }
+        throw new Error(msg);
+      }
+      G.drafts = data.drafts.map((d) => ({ ...d, status: 'review', station_id: sid })); G.remaining = data.remaining;
+    } catch (x) { G.busy = false; viewGenerate(); const e2 = document.getElementById('ge'); if (e2) e2.textContent = x.message; return; }
+    G.busy = false; viewGenerate();
+  };
+  const sv = document.getElementById('gsave');
+  if (sv) sv.onclick = async () => {
+    sv.disabled = true;
+    try {
+      const picked = G.drafts.filter((d) => d.status === 'saved');
+      const rows = picked.map((d) => ({ station_id: d.station_id, qtype: 'choice', body: d.body, options: d.options, answer: d.answer, explanation: d.explanation || null, evidence: d.evidence || null, difficulty: d.difficulty, source: 'ai', review_status: 'reviewed' }));
+      const got = unwrap(await sb.from('questions').insert(rows).select('id,station_id,answer,difficulty,review_status'));
+      S.questions.push(...got);
+      G.drafts = G.drafts.filter((d) => d.status !== 'saved');
+      toast(`${got.length}문제를 저장했어요.`); viewGenerate();
+    } catch (x) { toast(x.message); sv.disabled = false; }
+  };
+}
+
 // ---------- CSV 가져오기 ----------
 function viewCsv() {
-  shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>CSV 가져오기</h1><div class="pills"><a class="pill" href="#/register">직접 등록</a><a class="pill on" href="#/csv">CSV 가져오기</a></div>
+  shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>CSV 가져오기</h1><div class="pills"><a class="pill" href="#/generate">AI 생성</a><a class="pill" href="#/register">직접 등록</a><a class="pill on" href="#/csv">CSV 가져오기</a></div>
   <div class="card col"><p class="small mute" style="margin:0;line-height:1.6">첫 줄(머리글)에 다음 열 이름이 있어야 해요: <b>문제, 보기1, 보기2, 보기3, 보기4, 정답</b>. 선택 열: 노선, 역, 해설, 난이도. 노선·역이 비어 있으면 아래에서 고른 역으로 들어가요. 없는 역 이름은 새로 만들어요.</p>
   <div class="grid2"><div class="field"><label for="cc">자격증</label><select id="cc">${S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="cl">기본 노선</label><select id="cl"></select></div></div>
   <div class="field"><label for="cs">기본 역</label><select id="cs"></select></div>
@@ -386,7 +465,7 @@ function route() {
   if (!S.session) return viewLogin();
   const h = (location.hash || '#/').split('?')[0];
   if (h !== '#/solve' && h !== '#/result') { /* 풀이 중이 아니면 유지 */ }
-  const map = { '#/': viewHome, '#/solve': viewSolve, '#/result': viewResult, '#/wrong': viewWrong, '#/stats': viewStats, '#/register': viewRegister, '#/csv': viewCsv, '#/settings': viewSettings };
+  const map = { '#/': viewHome, '#/solve': viewSolve, '#/result': viewResult, '#/wrong': viewWrong, '#/stats': viewStats, '#/register': viewRegister, '#/csv': viewCsv, '#/generate': viewGenerate, '#/settings': viewSettings };
   try { (map[h] || viewHome)(); } catch (e) { $app.innerHTML = `<div class="wrap"><div class="card err">화면을 그리는 중 오류가 났어요: ${esc(e.message)}</div></div>`; }
 }
 window.addEventListener('hashchange', route);
