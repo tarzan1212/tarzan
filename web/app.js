@@ -119,7 +119,7 @@ async function seedDAP() {
   await loadAll(); route();
 }
 
-const LINE_COLORS = ['#2F5BE0', '#0B8A4F', '#C45F00', '#7C3FD0', '#0A7E94', '#D13438'];
+const LINE_COLORS = ['#2F5BE0', '#0B8A4F', '#C45F00', '#7C3FD0', '#0A7E94', '#D13438', '#5B6477'];
 const lineColor = (i) => LINE_COLORS[i % LINE_COLORS.length];
 
 function viewHome() {
@@ -186,6 +186,17 @@ async function startRun(stationId, ids) {
   } catch (e) { toast(e.message); }
 }
 
+const imgCache = new Map();
+async function loadImage(path) {
+  const el = document.getElementById('qimg'); if (!el) return;
+  let url = imgCache.get(path);
+  if (!url) {
+    const { data } = await sb.storage.from('question-images').createSignedUrl(path, 3600);
+    url = data && data.signedUrl; if (url) imgCache.set(path, url);
+  }
+  if (url) { el.src = url; el.style.display = 'block'; }
+}
+
 function viewSolve() {
   const R = S.run;
   if (!R) { location.hash = '#/'; return; }
@@ -201,8 +212,9 @@ function viewSolve() {
   <button class="btn pri" id="next">${R.i + 1 >= R.qs.length ? '결과 보기' : '다음 문제'}</button>` : '';
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
-  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}</div><div class="q">${esc(q.body)}</div></div>
+  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
   <div class="col" style="gap:10px">${opts}</div>${extra}</div></main>`;
+  if (q.image_path) loadImage(q.image_path);
   document.getElementById('quit').onclick = () => { S.run = null; };
   document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => answer(Number(b.dataset.pick)));
   document.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => rate(b.dataset.rate, b));
@@ -278,6 +290,7 @@ function viewRegister() {
   <div class="field"><label for="rb">문제 본문</label><textarea id="rb" rows="3" required></textarea></div>
   <fieldset style="border:0;padding:0;margin:0" class="col"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
   ${[1, 2, 3, 4].map((n) => `<div style="display:flex;gap:10px;align-items:center"><input type="radio" name="ans" value="${n}" id="a${n}" ${n === 1 ? 'checked' : ''} style="width:24px;height:24px;flex:none" aria-label="${n}번이 정답"><input id="o${n}" required aria-label="보기 ${n}" placeholder="보기 ${n}"></div>`).join('')}</fieldset>
+  <div class="field"><label for="rimg">이미지 (선택, 5MB 이하 PNG·JPG·WEBP)</label><input type="file" id="rimg" accept="image/png,image/jpeg,image/webp,image/gif"></div>
   <div class="field"><label for="re">해설</label><textarea id="re" rows="2"></textarea></div>
   <div class="grid2"><div class="field"><label for="rd">난이도</label><select id="rd">${[1, 2, 3, 4, 5].map((d) => `<option ${d === 3 ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:44px"><input type="checkbox" id="ri" style="width:22px;height:22px"> 중요 문제로 표시</label></div></div>
   <div class="err" id="re2"></div><div><button class="btn pri" type="submit">저장</button></div></form>`}</div>`);
@@ -300,11 +313,20 @@ function viewRegister() {
     e.preventDefault();
     const sid = Number(document.getElementById('rs').value);
     if (!sid) { document.getElementById('re2').textContent = '역을 선택해 주세요.'; return; }
-    const row = { station_id: sid, qtype: 'choice', body: document.getElementById('rb').value.trim(), options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value), explanation: document.getElementById('re').value.trim() || null, difficulty: Number(document.getElementById('rd').value), important: document.getElementById('ri').checked, source: 'manual', review_status: 'reviewed' };
+    let imagePath = null;
+    const file = document.getElementById('rimg').files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) { document.getElementById('re2').textContent = '이미지는 5MB 이하만 올릴 수 있어요.'; return; }
+      const uid = S.session.user.id, ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+      imagePath = `${uid}/${crypto.randomUUID()}.${ext}`;
+      const up = await sb.storage.from('question-images').upload(imagePath, file, { contentType: file.type });
+      if (up.error) { document.getElementById('re2').textContent = '이미지 업로드 실패: ' + up.error.message; return; }
+    }
+    const row = { image_path: imagePath, station_id: sid, qtype: 'choice', body: document.getElementById('rb').value.trim(), options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value), explanation: document.getElementById('re').value.trim() || null, difficulty: Number(document.getElementById('rd').value), important: document.getElementById('ri').checked, source: 'manual', review_status: 'reviewed' };
     const { data, error } = await sb.from('questions').insert(row).select('id,station_id,answer,difficulty,review_status').single();
     if (error) { document.getElementById('re2').textContent = error.message; return; }
     S.questions.push(data); toast('문제를 저장했어요.');
-    ['rb', 're', 'o1', 'o2', 'o3', 'o4'].forEach((id) => { document.getElementById(id).value = ''; });
+    ['rb', 're', 'o1', 'o2', 'o3', 'o4', 'rimg'].forEach((id) => { document.getElementById(id).value = ''; });
   };
 }
 
