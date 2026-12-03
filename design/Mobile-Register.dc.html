@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 문제 등록</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font-family:inherit}
+input::placeholder,textarea::placeholder{color:#8A92A8}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;overflow-y:auto;padding:56px 20px 16px;display:flex;flex-direction:column;gap:18px;min-height:0">
+    <div style="display:flex;align-items:center">
+      <a href="Mobile-Home.dc.html" aria-label="닫기" style="width:44px;height:44px;border-radius:50%;background:#0E1014;border:1px solid #23262E;display:flex;align-items:center;justify-content:center;font-size:18px">×</a>
+      <div style="flex:1;text-align:center;font-size:16px;font-weight:700">문제 등록</div>
+      <span aria-hidden="true" style="width:44px;height:44px"></span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <a href="Mobile-Generate.dc.html" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:500;color:#9AA1B2;border:1px solid #23262E">AI 생성</a>
+      <a href="Mobile-Register.dc.html" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:700;background:#16191F;border:1px solid #3D63E0">직접 등록</a>
+      <a href="Mobile-CSV.dc.html" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:500;color:#9AA1B2;border:1px solid #23262E">CSV</a>
+    </div>
+    <div>
+      <label for="m-cert" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">자격증</label>
+      <select id="m-cert" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>DAP 데이터아키텍처 전문가</option><option>SQLD (예시)</option><option>빅데이터분석기사 (예시)</option></select>
+    </div>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1">
+        <label for="m-line" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">노선</label>
+        <select id="m-line" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>1호선 · 데이터 모델링</option><option>2호선 · 데이터 아키텍처</option><option>3호선 · 표준화·품질</option><option>4호선 · DB 설계·튜닝</option></select>
+      </div>
+      <div style="flex:1">
+        <label for="m-station" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">역</label>
+        <select id="m-station" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>정규화</option><option>엔터티·속성</option><option>관계·식별자</option><option>반정규화</option></select>
+      </div>
+    </div>
+    <div>
+      <label for="m-body" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">문제 본문</label>
+      <textarea id="m-body" rows="3" placeholder="데이터 모델링에서 이행적 함수 종속을 제거하는 정규화 단계는?" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px;line-height:1.55;resize:none"></textarea>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">보기 · 오른쪽 버튼으로 정답 지정</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{options}}" as="o" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="width:26px;height:26px;border-radius:50%;background:#16191F;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{o.n}}</span>
+            <input type="text" aria-label="보기 {{o.n}}" placeholder="{{o.text}}" style="flex:1;min-width:0;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px">
+            <button type="button" onClick="{{o.pick}}" aria-label="{{o.aria}}" style="flex:none;width:68px;min-height:44px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer;color:{{o.btnColor}};background:{{o.btnBg}};border:1px solid {{o.btnBorder}}">{{o.btnText}}</button>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <div>
+      <label for="m-why" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">해설</label>
+      <textarea id="m-why" rows="2" placeholder="제3정규형은 이행적 함수 종속을 제거합니다." style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px;line-height:1.55;resize:none"></textarea>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">난이도</div>
+      <div style="display:flex;gap:8px">
+        <sc-for list="{{diffs}}" as="d" hint-placeholder-count="5">
+          <button type="button" onClick="{{d.pick}}" aria-label="{{d.aria}}" style="flex:1;min-height:44px;border-radius:12px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;background:{{d.bg}};border:1px solid {{d.border}}">{{d.v}}</button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+  <div style="padding:8px 20px 34px;border-top:1px solid #23262E;background:#000">
+    <a href="Mobile-Map.dc.html" style="display:flex;align-items:center;justify-content:center;height:56px;border-radius:16px;background:#3D63E0;color:#fff;font-size:16px;font-weight:700">저장</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const correct = st.correct != null ? st.correct : 2;
+    const diff = st.diff || 3;
+    const names = ['제1정규형', '제2정규형', '제3정규형', 'BCNF'];
+    const options = names.map((t, i) => {
+      const on = i === correct;
+      return { n: i + 1, text: t, aria: (i + 1) + '번을 정답으로 지정', btnText: on ? '정답' : '정답으로',
+        btnColor: on ? '#000000' : '#FFFFFF', btnBg: on ? '#2DD4A0' : '#0E1014', btnBorder: on ? '#2DD4A0' : '#2B2F39',
+        pick: () => this.setState({ correct: i }) };
+    });
+    const diffs = [1, 2, 3, 4, 5].map((v) => ({ v: v, aria: '난이도 ' + v, bg: v === diff ? '#3D63E0' : '#0E1014', border: v === diff ? '#3D63E0' : '#2B2F39', pick: () => this.setState({ diff: v }) }));
+    return { options: options, diffs: diffs };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 CSV 가져오기</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+button,select{font-family:inherit}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;overflow:hidden;padding:48px 20px 0;display:flex;flex-direction:column;gap:14px;min-height:0">
+    <div style="display:flex;align-items:center">
+      <a href="Mobile-Map.dc.html" aria-label="뒤로" style="width:44px;height:44px;border-radius:50%;background:#0E1014;border:1px solid #23262E;display:flex;align-items:center;justify-content:center;font-size:18px">‹</a>
+      <div style="flex:1;text-align:center;font-size:16px;font-weight:700">CSV로 가져오기</div>
+      <span aria-hidden="true" style="width:44px;height:44px"></span>
+    </div>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#9AA1B2">원보카에서 내보낸 CSV를 올리면, 아래 열 이름에 맞춰 문제로 바꿔요. 필요한 문제만 골라서 가져올 수 있어요.</p>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1">
+        <label for="c-cert" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">자격증</label>
+        <select id="c-cert" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>DAP</option><option>SQLD (예시)</option><option>+ 새로 만들기</option></select>
+      </div>
+      <div style="flex:1">
+        <label for="c-line" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">노선</label>
+        <select id="c-line" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>1호선 · 데이터 모델링</option><option>2호선 · 데이터 아키텍처</option><option>3호선 · 표준화·품질</option><option>4호선 · DB 설계·튜닝</option></select>
+      </div>
+    </div>
+    <div style="border:1px dashed #3A3F4B;border-radius:16px;padding:22px 16px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center">
+      <div style="font-size:14px;font-weight:700">CSV 파일을 끌어 놓거나 선택하세요</div>
+      <div style="font-size:12px;color:#9AA1B2">dap_모델링.csv · 42문제 인식됨 (예시)</div>
+      <span style="margin-top:6px;min-height:44px;display:flex;align-items:center;border:1px solid #2B2F39;border-radius:12px;padding:0 18px;font-size:13px;font-weight:700">파일 선택</span>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:700">열 이름 연결</div>
+      <sc-for list="{{cols}}" as="c" hint-placeholder-count="6">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="flex:1;color:#9AA1B2">{{c.from}}</span><span style="color:#9AA1B2">›</span><span style="flex:1;font-weight:700">{{c.to}}</span><span style="color:#7C9BFF;font-weight:700">{{c.ok}}</span></div>
+      </sc-for>
+    </div>
+    <div style="border:1px solid #2B2F39;border-radius:12px;padding:10px 14px;font-size:12px;line-height:1.55;color:#C4CAD8">정답이 한 보기에 몰리지 않았는지도 확인해 드려요. (1번 24%, 2번 26%, 3번 25%, 4번 25%)</div>
+  </div>
+  <div style="padding:8px 20px 34px;display:flex;gap:10px">
+    <a href="Mobile-Map.dc.html" style="flex:1;display:flex;align-items:center;justify-content:center;height:56px;border-radius:16px;border:1px solid #2B2F39;font-size:15px;font-weight:500">취소</a>
+    <a href="Mobile-Map.dc.html" style="flex:2;display:flex;align-items:center;justify-content:center;height:56px;border-radius:16px;background:#3D63E0;color:#fff;font-size:16px;font-weight:700">42문제 가져오기</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const m = [['문제', '문제 본문'], ['보기1~4', '보기'], ['정답', '정답 번호'], ['해설', '해설'], ['과목', '노선'], ['주제', '역']];
+    return { cols: m.map((x) => ({ from: x[0], to: x[1], ok: '연결됨' })) };
+  }
+}
+</script>
+</body>
+</html>

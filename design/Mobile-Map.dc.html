@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 노선도</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+a:focus-visible,button:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;padding:48px 20px 0;display:flex;flex-direction:column;gap:12px;min-height:0">
+    <div>
+      <div style="font-size:22px;font-weight:700">{{cert.name}} 노선도</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{certs}}" as="k" hint-placeholder-count="3">
+        <button onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="flex:none;min-height:44px;border-radius:22px;padding:0 16px;font-family:inherit;font-size:13px;font-weight:700;color:#fff;cursor:pointer;background:{{k.bg}};border:1px solid {{k.border}}">{{k.name}}</button>
+      </sc-for>
+    </div>
+    <div style="display:{{show}};gap:8px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+        <button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="flex:1;min-height:44px;border-radius:14px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;background:{{c.bg}};border:1px solid {{c.border}}">{{c.label}}</button>
+      </sc-for>
+    </div>
+    <div style="display:{{show}};align-items:center;gap:10px">
+      <span style="width:30px;height:30px;border-radius:50%;background:#fff;color:#000;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center">{{line.n}}</span>
+      <span style="flex:1;font-size:16px;font-weight:700">{{line.name}}</span>
+      <span style="font-size:12px;color:#9AA1B2">{{line.doneText}}</span>
+    </div>
+    <div style="display:{{emptyShow}};flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;border:1px dashed #3A3F4B;border-radius:20px;margin-bottom:14px;padding:0 24px">
+      <div style="font-size:17px;font-weight:700">아직 노선이 없어요</div>
+      <div style="font-size:13px;line-height:1.6;color:#9AA1B2">과목을 노선으로, 세부 주제를 역으로 만들거나 CSV로 가져오세요.</div>
+      <a href="Mobile-CSV.dc.html" style="min-height:44px;display:flex;align-items:center;background:#3D63E0;color:#fff;border-radius:12px;padding:0 20px;font-size:14px;font-weight:700">CSV로 가져오기</a>
+    </div>
+    <div style="display:{{show}};flex:1;overflow:hidden;flex-direction:column">
+      <sc-for list="{{line.stations}}" as="s" hint-placeholder-count="9">
+        <div style="display:flex;align-items:stretch;min-height:54px;flex:1 1 0">
+          <div style="width:44px;position:relative;flex:none;display:flex;align-items:center;justify-content:center">
+            <div style="position:absolute;left:20px;width:4px;top:0;height:50%;background:{{s.top}}"></div>
+            <div style="position:absolute;left:20px;width:4px;top:50%;bottom:0;background:{{s.bottom}}"></div>
+            <span style="position:relative;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:5px solid {{s.border}};background:{{s.fill}}"></span>
+          </div>
+          <div style="flex:1;display:flex;align-items:center;gap:8px;border-bottom:1px solid #16191F">
+            <div style="flex:1">
+              <div style="font-size:14px;font-weight:700;color:{{s.nameColor}}">{{s.name}}</div>
+              <div style="font-size:11px;color:#9AA1B2;margin-top:1px">{{s.sub}}</div>
+            </div>
+            <span style="font-size:12px;font-weight:700;color:{{s.statusColor}}">{{s.status}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <nav style="display:flex;background:#0E1014;border-top:1px solid #23262E;padding:10px 0 26px" aria-label="하단 메뉴">
+    <a href="Mobile-Home.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>홈</a>
+    <a href="Mobile-Map.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#fff"><span style="width:6px;height:6px;border-radius:50%;background:#7C9BFF"></span>노선도</a>
+    <a href="Mobile-Result.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>오답노트</a>
+    <a href="Mobile-Stats.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>통계</a>
+    <a href="Mobile-Generate.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>문제 등록</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cur = (this.state && this.state.line != null) ? this.state.line : 0;
+    const ci = (this.state && this.state.cert != null) ? this.state.cert : 0;
+    const cn = ['DAP', 'SQLD', '빅분기'];
+    const certs = cn.map((n, i) => ({ name: n, on: i === ci, bg: i === ci ? '#16191F' : '#0E1014', border: i === ci ? '#3D63E0' : '#2B2F39', pick: () => this.setState({ cert: i }) }));
+    const blue = '#3D63E0', gray = '#2B2F39';
+    const data = [
+      { name: '데이터 모델링', st: [['엔터티·속성',8,8],['관계·식별자',8,8],['정규화',10,6],['반정규화',6,0],['이력 모델',6,0],['통합 모델',6,0],['분산 모델',6,0],['논리·물리 변환',8,0],['모델 검증',6,0]] },
+      { name: '데이터 아키텍처', st: [['아키텍처 개요',6,6],['데이터 흐름',6,6],['메타데이터',6,6],['MDM',8,3],['데이터 통합',8,0],['DW',8,0],['데이터 마트',6,0],['빅데이터 구조',6,0],['거버넌스',6,0]] },
+      { name: '표준화·품질', st: [['표준 용어',6,6],['도메인',6,6],['코드 표준',6,3],['표준 관리 절차',6,0],['품질 지표',8,0],['품질 진단',6,0],['품질 개선',6,0],['프로파일링',6,0],['품질 관리 체계',6,0]] },
+      { name: 'DB 설계·튜닝', st: [['물리 설계',8,0],['스토리지',6,0],['인덱스',8,0],['파티셔닝',6,0],['옵티마이저',6,0],['실행 계획',8,0],['조인 튜닝',8,0],['락·동시성',6,0],['성능 모니터링',6,0]] }
+    ];
+    const chips = data.map((d, i) => ({
+      label: (i + 1) + '호선', on: i === cur,
+      bg: i === cur ? '#3D63E0' : '#0E1014', border: i === cur ? '#3D63E0' : '#2B2F39',
+      pick: () => this.setState({ line: i })
+    }));
+    const L = data[cur];
+    const n = L.st.length;
+    let ld = 0;
+    const stations = L.st.map((t, si) => {
+      const solved = t[2], total = t[1];
+      const done = solved >= total, now = !done && solved > 0, reached = done || now;
+      if (done) ld += 1;
+      return {
+        name: t[0], sub: solved + ' / ' + total + '문제',
+        top: si === 0 ? 'transparent' : (reached ? blue : gray),
+        bottom: si === n - 1 ? 'transparent' : (done ? blue : gray),
+        border: done ? blue : (now ? '#7C9BFF' : '#3A3F4B'),
+        fill: done ? blue : '#000000',
+        nameColor: done ? '#FFFFFF' : (now ? '#7C9BFF' : '#9AA1B2'),
+        status: done ? '통과' : (now ? '진행 중' : ''),
+        statusColor: done ? '#FFFFFF' : '#7C9BFF'
+      };
+    });
+    return { certs: certs, cert: { name: cn[ci] }, show: ci === 0 ? 'flex' : 'none', emptyShow: ci === 0 ? 'none' : 'flex', chips: chips, line: { n: cur + 1, name: L.name, stations: stations, doneText: ld + ' / ' + n + '역 통과' } };
+  }
+}
+</script>
+</body>
+</html>
