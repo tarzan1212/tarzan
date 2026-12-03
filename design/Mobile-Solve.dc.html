@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 문제 풀이</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+a:focus-visible,button:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;padding:48px 20px 0;display:flex;flex-direction:column;gap:12px;min-height:0">
+    <div style="display:flex;align-items:center">
+      <a href="Mobile-Map.dc.html" aria-label="닫기" style="width:44px;height:44px;border-radius:50%;background:#0E1014;border:1px solid #23262E;display:flex;align-items:center;justify-content:center;font-size:18px">×</a>
+      <div style="flex:1;text-align:center;font-size:16px;font-weight:700">3 / 10</div>
+      <span aria-hidden="true" style="width:44px;height:44px"></span>
+    </div>
+    <div style="height:6px;border-radius:3px;background:#16191F;overflow:hidden"><div style="width:30%;height:6px;background:#3D63E0"></div></div>
+    <div><span style="display:inline-block;font-size:12px;font-weight:500;color:#9AA1B2;background:#16191F;border-radius:12px;padding:5px 12px">1호선 · 정규화</span></div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:20px;padding:18px 20px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:700;color:#7C9BFF">Q3</div>
+      <div style="font-size:18px;font-weight:700;line-height:1.55">데이터 모델링에서 이행적 함수 종속을 제거하는 정규화 단계는?</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{options}}" as="o" hint-placeholder-count="4">
+        <button onClick="{{o.pick}}" style="display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px;border-radius:14px;cursor:pointer;color:#fff;font-size:15px;background:{{o.bg}};border:2px solid {{o.border}}">
+          <span style="width:28px;height:28px;border-radius:50%;flex:none;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;background:{{o.numBg}};color:{{o.numColor}}">{{o.n}}</span>
+          <span style="flex:1;font-weight:{{o.weight}}">{{o.text}}</span>
+          <span style="font-size:12px;font-weight:700;color:{{o.badgeColor}}">{{o.badge}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:14px;padding:12px 16px">
+      <div style="font-size:12px;font-weight:700;color:#7C9BFF">해설</div>
+      <div style="font-size:13px;line-height:1.55;color:#9AA1B2;margin-top:4px">제3정규형은 기본키가 아닌 속성 사이의 이행적 함수 종속을 제거합니다.</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <span style="flex:1;text-align:center;border:1px solid #2B2F39;border-radius:12px;padding:10px 0;font-size:13px;font-weight:700">어려워요</span>
+      <span style="flex:1;text-align:center;border:1px solid #2B2F39;border-radius:12px;padding:10px 0;font-size:13px;font-weight:700">애매해요</span>
+      <span style="flex:1;text-align:center;border:1px solid #2B2F39;border-radius:12px;padding:10px 0;font-size:13px;font-weight:700">외웠어요</span>
+    </div>
+  </div>
+  <div style="padding:8px 20px 34px">
+    <a href="Mobile-Result.dc.html" style="display:flex;align-items:center;justify-content:center;height:56px;border-radius:16px;background:#3D63E0;color:#fff;font-size:16px;font-weight:700">다음 문제</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const picked = (this.state && this.state.picked != null) ? this.state.picked : 1;
+    const correct = 2;
+    const names = ['제1정규형', '제2정규형', '제3정규형', 'BCNF'];
+    const options = names.map((t, i) => {
+      const isC = i === correct, isP = i === picked;
+      let bg = '#0E1014', border = '#23262E', numBg = '#16191F', numColor = '#FFFFFF', badge = '', badgeColor = '#FFFFFF';
+      if (isC) { bg = '#0F2A22'; border = '#2DD4A0'; numBg = '#2DD4A0'; numColor = '#000000'; badge = '정답'; badgeColor = '#2DD4A0'; }
+      else if (isP) { bg = '#2E1518'; border = '#FF6B72'; numBg = '#FF6B72'; numColor = '#000000'; badge = '내 선택'; badgeColor = '#FF6B72'; }
+      return { n: i + 1, text: t, bg: bg, border: border, numBg: numBg, numColor: numColor, badge: badge, badgeColor: badgeColor, weight: (isC || isP) ? 700 : 500, pick: () => this.setState({ picked: i }) };
+    });
+    return { options: options };
+  }
+}
+</script>
+</body>
+</html>

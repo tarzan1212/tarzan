@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 AI 문제 생성</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font-family:inherit}
+input::placeholder,textarea::placeholder{color:#8A92A8}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;overflow-y:auto;padding:56px 20px 16px;display:flex;flex-direction:column;gap:16px;min-height:0">
+    <div style="display:flex;align-items:center">
+      <a href="Mobile-Home.dc.html" aria-label="닫기" style="width:44px;height:44px;border-radius:50%;background:#0E1014;border:1px solid #23262E;display:flex;align-items:center;justify-content:center;font-size:18px">×</a>
+      <div style="flex:1;text-align:center;font-size:16px;font-weight:700">문제 등록</div>
+      <span aria-hidden="true" style="width:44px;height:44px"></span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <a href="Mobile-Generate.dc.html" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:700;background:#16191F;border:1px solid #3D63E0">AI 생성</a>
+      <a href="Mobile-Register.dc.html" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:500;color:#9AA1B2;border:1px solid #23262E">직접 등록</a>
+      <a href="Mobile-CSV.dc.html" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:500;color:#9AA1B2;border:1px solid #23262E">CSV</a>
+    </div>
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="2">
+        <button type="button" onClick="{{m.pick}}" style="flex:1;min-height:44px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;background:{{m.bg}};border:1px solid {{m.border}}">{{m.t}}</button>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1"><label for="mg-line" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">노선</label><select id="mg-line" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>1호선 · 데이터 모델링</option><option>2호선 · 데이터 아키텍처</option><option>3호선 · 표준화·품질</option><option>4호선 · DB 설계·튜닝</option></select></div>
+      <div style="flex:1"><label for="mg-st" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">역</label><select id="mg-st" style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px"><option>정규화</option><option>엔터티·속성</option><option>반정규화</option></select></div>
+    </div>
+    <div style="display:{{srcMode}}">
+      <label for="mg-src" style="display:block;font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">내 자료 붙여넣기</label>
+      <textarea id="mg-src" rows="4" placeholder="노트나 요약본을 붙여 넣으면 그 내용에서만 문제를 만들어요." style="width:100%;box-sizing:border-box;background:#0B0D12;color:#fff;border:1px solid #2B2F39;border-radius:12px;padding:12px;font-size:14px;line-height:1.55;resize:none"></textarea>
+    </div>
+    <div style="display:{{topicMode}};border:1px solid #2B2F39;border-radius:12px;padding:10px 14px;font-size:12px;line-height:1.55;color:#C4CAD8">자료 없이 만들면 정답이 틀릴 수 있어요. 내 자료로 생성을 권해요.</div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:#C4CAD8;margin-bottom:6px">문제 수</div>
+      <div style="display:flex;gap:8px"><sc-for list="{{counts}}" as="c" hint-placeholder-count="3"><button type="button" onClick="{{c.pick}}" style="flex:1;min-height:44px;border-radius:12px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;background:{{c.bg}};border:1px solid {{c.border}}">{{c.v}}</button></sc-for></div>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;font-size:13px"><span style="flex:1;font-weight:700">오늘 생성 한도</span><span style="color:#7C9BFF;font-weight:700">남은 {{left}} / 30문제</span></div>
+      <div style="height:6px;border-radius:3px;background:#16191F;overflow:hidden"><div style="width:40%;height:6px;background:#3D63E0"></div></div>
+    </div>
+    <button type="button" style="min-height:52px;border:0;border-radius:14px;background:#3D63E0;color:#fff;font-size:16px;font-weight:700;cursor:pointer">초안 만들기</button>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="flex:1;font-size:16px;font-weight:700">생성된 초안</span>
+      <span style="font-size:11px;color:#9AA1B2;border:1px solid #23262E;border-radius:10px;padding:4px 8px">{{dist}}</span>
+    </div>
+    <sc-for list="{{drafts}}" as="d" hint-placeholder-count="4">
+      <article style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;opacity:{{d.opacity}}">
+        <div style="display:flex;align-items:center"><span style="flex:1;font-size:12px;font-weight:700;color:#7C9BFF">{{d.n}}</span><span style="font-size:11px;font-weight:700;color:{{d.badgeColor}};border:1px solid #23262E;border-radius:10px;padding:3px 8px">{{d.badge}}</span></div>
+        <div style="font-size:15px;font-weight:700;line-height:1.5">{{d.q}}</div>
+        <sc-for list="{{d.opts}}" as="o" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:8px;background:{{o.bg}};border:1px solid {{o.border}};border-radius:10px;padding:8px 10px;font-size:13px"><span style="width:22px;height:22px;border-radius:50%;background:{{o.numBg}};color:{{o.numColor}};font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{o.n}}</span><span style="flex:1">{{o.t}}</span><span style="font-size:11px;font-weight:700;color:#2DD4A0">{{o.mark}}</span></div>
+        </sc-for>
+        <div style="font-size:12px;line-height:1.55;color:#C4CAD8">{{d.why}}</div>
+        <div style="font-size:11px;color:#9AA1B2;border-left:3px solid #2B2F39;padding-left:8px">근거 · {{d.src}}</div>
+        <div style="display:flex;gap:8px">
+          <button type="button" onClick="{{d.save}}" style="flex:2;min-height:44px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;background:{{d.saveBg}};border:1px solid {{d.saveBorder}}">{{d.saveText}}</button>
+          <button type="button" style="flex:1;min-height:44px;border-radius:12px;font-size:13px;color:#fff;cursor:pointer;background:#0E1014;border:1px solid #2B2F39">수정</button>
+          <button type="button" onClick="{{d.drop}}" style="flex:1;min-height:44px;border-radius:12px;font-size:13px;color:#9AA1B2;cursor:pointer;background:#0E1014;border:1px solid #23262E">{{d.dropText}}</button>
+        </div>
+      </article>
+    </sc-for>
+  </div>
+  <div style="padding:8px 20px 34px;border-top:1px solid #23262E;background:#000">
+    <a href="Mobile-Map.dc.html" style="display:flex;align-items:center;justify-content:center;height:56px;border-radius:16px;background:#3D63E0;color:#fff;font-size:16px;font-weight:700">{{saveLabel}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const D = [{"q": "이행적 함수 종속을 제거하는 정규화 단계는?", "o": ["제1정규형", "제2정규형", "제3정규형", "BCNF"], "c": 2, "e": "제3정규형은 기본키가 아닌 속성 사이의 이행적 종속을 제거합니다.", "s": "노트 12쪽 · \"제3정규형: 이행적 함수 종속 제거\""}, {"q": "부분 함수 종속을 제거하는 정규화 단계는?", "o": ["제2정규형", "제1정규형", "제3정규형", "제4정규형"], "c": 0, "e": "제2정규형은 기본키 일부에만 종속된 속성을 분리합니다.", "s": "노트 11쪽 · \"제2정규형: 부분 함수 종속 제거\""}, {"q": "결정자이면서 후보키가 아닌 함수 종속을 제거하는 정규형은?", "o": ["제2정규형", "제3정규형", "제1정규형", "BCNF"], "c": 3, "e": "BCNF는 모든 결정자가 후보키가 되도록 만듭니다.", "s": "노트 13쪽 · \"BCNF: 결정자는 후보키\""}, {"q": "반복되는 속성 그룹을 제거해 원자값만 갖게 하는 단계는?", "o": ["제3정규형", "제1정규형", "BCNF", "제2정규형"], "c": 1, "e": "제1정규형은 한 칸에 하나의 값만 들어가도록 만듭니다.", "s": "노트 10쪽 · \"제1정규형: 속성의 원자성\""}];
+    const mode = st.mode || 0;
+    const count = st.count != null ? st.count : 0;
+    const diff = st.diff || 3;
+    const status = st.status || ['review','review','review','review'];
+    const setS = (i, v) => { const a = status.slice(); a[i] = (a[i] === v) ? 'review' : v; this.setState({ status: a }); };
+    const saved = status.filter((x) => x === 'saved').length;
+    const dropped = status.filter((x) => x === 'dropped').length;
+    const pills = (arr, cur, key) => arr.map((v, i) => ({ v: v, aria: v, bg: i === cur ? '#3D63E0' : '#0E1014', border: i === cur ? '#3D63E0' : '#2B2F39', pick: () => this.setState({ [key]: key === 'diff' ? i + 1 : i }) }));
+    const drafts = D.map((d, i) => {
+      const s = status[i];
+      return {
+        n: 'Q' + (i + 1), q: d.q, why: d.e, src: d.s,
+        badge: s === 'saved' ? '저장 예정' : (s === 'dropped' ? '버림' : '검수 전'),
+        badgeColor: s === 'saved' ? '#2DD4A0' : (s === 'dropped' ? '#9AA1B2' : '#7C9BFF'),
+        opacity: s === 'dropped' ? '0.45' : '1',
+        opts: d.o.map((t, k) => ({ n: k + 1, t: t, bg: k === d.c ? '#0F2A22' : '#0B0D12', border: k === d.c ? '#2DD4A0' : '#23262E', mark: k === d.c ? '정답' : '', numBg: k === d.c ? '#2DD4A0' : '#16191F', numColor: k === d.c ? '#000000' : '#FFFFFF' })),
+        saveText: s === 'saved' ? '저장 취소' : '저장', saveBg: s === 'saved' ? '#0E1014' : '#3D63E0', saveColor: '#FFFFFF', saveBorder: s === 'saved' ? '#2B2F39' : '#3D63E0',
+        dropText: s === 'dropped' ? '되살리기' : '버림',
+        save: () => setS(i, 'saved'), drop: () => setS(i, 'dropped')
+      };
+    });
+    const dist = [0, 0, 0, 0]; D.forEach((d) => { dist[d.c] += 1; });
+    const counts = ['4문제', '8문제', '12문제'];
+    return { modes: ['주제로 생성', '내 자료로 생성'].map((t, i) => ({ t: t, bg: i === mode ? '#3D63E0' : '#0E1014', border: i === mode ? '#3D63E0' : '#2B2F39', pick: () => this.setState({ mode: i }) })),
+      srcMode: mode === 1 ? 'block' : 'none', topicMode: mode === 0 ? 'block' : 'none',
+      counts: pills(counts, count, 'count'), diffs: pills(['1','2','3','4','5'], diff - 1, 'diff'),
+      drafts: drafts, saved: saved, dropped: dropped, left: 30 - 8 - 4,
+      dist: '1번 ' + dist[0] + ' · 2번 ' + dist[1] + ' · 3번 ' + dist[2] + ' · 4번 ' + dist[3], saveLabel: saved + '문제 저장' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 홈</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;padding:48px 20px 0;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center">
+      <div style="flex:1">
+        <div style="font-size:13px;color:#9AA1B2">안녕하세요, 타잔님</div>
+        <div style="font-size:22px;font-weight:700;margin-top:2px">오늘도 이어가 볼까요?</div>
+      </div>
+      <span style="font-size:13px;font-weight:700;color:#7C9BFF;border:1px solid #23262E;background:#0E1014;border-radius:16px;padding:7px 12px">연속 7일</span>
+    </div>
+    <div style="display:flex;gap:8px;overflow:hidden">
+      <sc-for list="{{certs}}" as="c" hint-placeholder-count="3">
+        <button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="flex:none;min-height:44px;border-radius:22px;padding:0 16px;font-family:inherit;font-size:13px;font-weight:700;color:#fff;cursor:pointer;background:{{c.bg}};border:1px solid {{c.border}}">{{c.name}} <span style="color:{{c.dcolor}}">{{c.dday}}</span></button>
+      </sc-for>
+      <a href="Mobile-CSV.dc.html" aria-label="자격증 추가" style="flex:none;min-height:44px;min-width:44px;box-sizing:border-box;border-radius:22px;border:1px dashed #3A3F4B;color:#9AA1B2;display:flex;align-items:center;justify-content:center;font-size:18px">+</a>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:20px;padding:16px 20px;display:flex;align-items:center">
+      <div style="flex:1">
+        <div style="font-size:12px;color:#9AA1B2">목표 시험까지</div>
+        <div style="font-size:32px;font-weight:700;margin-top:2px">{{cert.dday}}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:13px;font-weight:700">{{cert.full}}</div>
+        <div style="font-size:11px;color:#9AA1B2;margin-top:2px">시험일은 설정에서 변경</div>
+      </div>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex"><span style="flex:1;font-size:14px;font-weight:700">오늘의 목표</span><span style="font-size:14px;font-weight:700;color:#7C9BFF">6 / 10문제</span></div>
+      <div style="height:8px;border-radius:4px;background:#16191F;overflow:hidden"><div style="width:60%;height:8px;background:#3D63E0"></div></div>
+      <div style="font-size:12px;color:#9AA1B2">4문제만 더 풀면 목표 달성이에요! (전체 합산 · DAP 6 · SQLD 2)</div>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:14px;font-weight:700">이번 주 학습</div>
+      <div style="display:flex;justify-content:space-between">
+        <span style="width:34px;height:34px;border-radius:50%;background:#3D63E0;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">월</span>
+        <span style="width:34px;height:34px;border-radius:50%;background:#3D63E0;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">화</span>
+        <span style="width:34px;height:34px;border-radius:50%;background:#3D63E0;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">수</span>
+        <span style="width:34px;height:34px;border-radius:50%;background:#3D63E0;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">목</span>
+        <span style="width:34px;height:34px;border-radius:50%;background:#3D63E0;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">금</span>
+        <span style="width:34px;height:34px;border-radius:50%;border:2px solid #3D63E0;color:#7C9BFF;box-sizing:border-box;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">토</span>
+        <span style="width:34px;height:34px;border-radius:50%;background:#16191F;color:#9AA1B2;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">일</span>
+      </div>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:16px;display:flex;align-items:center;gap:12px">
+      <div style="flex:1">
+        <div style="font-size:12px;color:#9AA1B2">이어서 풀기</div>
+        <div style="font-size:15px;font-weight:700;margin-top:2px">{{cert.cont}}</div>
+        <div style="font-size:12px;color:#9AA1B2;margin-top:2px">6 / 10문제 · 60% 진행</div>
+      </div>
+      <a href="Mobile-Solve.dc.html" style="background:#3D63E0;color:#fff;font-size:14px;font-weight:700;border-radius:12px;padding:12px 18px">이어서</a>
+    </div>
+    <div style="border:1px solid #2B2F39;border-radius:16px;padding:14px 16px">
+      <div style="font-size:12px;font-weight:700;color:#7C9BFF">오늘의 추천 복습</div>
+      <div style="font-size:13px;line-height:1.55;margin-top:4px">3호선 코드 표준 역이 아직 절반이에요. 3문제만 더 풀면 통과해요.</div>
+    </div>
+  </div>
+  <nav style="display:flex;background:#0E1014;border-top:1px solid #23262E;padding:10px 0 26px" aria-label="하단 메뉴">
+    <a href="Mobile-Home.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#fff"><span style="width:6px;height:6px;border-radius:50%;background:#7C9BFF"></span>홈</a>
+    <a href="Mobile-Map.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>노선도</a>
+    <a href="Mobile-Result.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>오답노트</a>
+    <a href="Mobile-Stats.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>통계</a>
+    <a href="Mobile-Generate.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>문제 등록</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ci = (this.state && this.state.cert != null) ? this.state.cert : 0;
+    const d = [
+      { name: 'DAP', full: 'DAP 데이터아키텍처', dday: 'D-45', cont: '1호선 · 정규화' },
+      { name: 'SQLD', full: 'SQLD (예시)', dday: 'D-120', cont: '노선을 먼저 만들어 보세요' },
+      { name: '빅분기', full: '빅데이터분석기사 (예시)', dday: 'D-210', cont: '노선을 먼저 만들어 보세요' }
+    ];
+    const certs = d.map((c, i) => ({ name: c.name, dday: c.dday, on: i === ci, bg: i === ci ? '#16191F' : '#0E1014', border: i === ci ? '#3D63E0' : '#2B2F39', dcolor: i === ci ? '#7C9BFF' : '#9AA1B2', pick: () => this.setState({ cert: i }) }));
+    return { certs: certs, cert: d[ci] };
+  }
+}
+</script>
+</body>
+</html>

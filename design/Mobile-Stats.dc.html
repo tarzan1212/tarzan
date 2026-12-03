@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모바일 통계</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}
+button,select{font-family:inherit}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#000;color:#fff;font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <div style="flex:1;overflow:hidden;padding:48px 20px 0;display:flex;flex-direction:column;gap:12px;min-height:0">
+    <div style="font-size:22px;font-weight:700">학습 통계</div>
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{certs}}" as="k" hint-placeholder-count="3">
+        <button onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="flex:none;min-height:44px;border-radius:22px;padding:0 16px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;background:{{k.bg}};border:1px solid {{k.border}}">{{k.name}}</button>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1;background:#0E1014;border:1px solid #23262E;border-radius:14px;padding:12px 0;text-align:center"><div style="font-size:22px;font-weight:700">{{m.rate}}</div><div style="font-size:12px;color:#9AA1B2">정답률</div></div>
+      <div style="flex:1;background:#0E1014;border:1px solid #23262E;border-radius:14px;padding:12px 0;text-align:center"><div style="font-size:22px;font-weight:700">{{m.solved}}</div><div style="font-size:12px;color:#9AA1B2">푼 문제</div></div>
+      <div style="flex:1;background:#0E1014;border:1px solid #23262E;border-radius:14px;padding:12px 0;text-align:center"><div style="font-size:22px;font-weight:700">{{m.time}}</div><div style="font-size:12px;color:#9AA1B2">학습 시간</div></div>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:14px;font-weight:700">최근 7일 푼 문제</div>
+      <div style="display:flex;align-items:flex-end;gap:10px;height:96px">
+        <sc-for list="{{m.bars}}" as="b" hint-placeholder-count="7">
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:96px">
+            <span style="font-size:11px;color:#9AA1B2">{{b.v}}</span>
+            <span style="width:100%;border-radius:6px 6px 0 0;background:{{b.bg}};height:{{b.h}}"></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex;gap:10px">
+        <sc-for list="{{m.bars}}" as="b" hint-placeholder-count="7"><span style="flex:1;text-align:center;font-size:11px;color:#9AA1B2">{{b.d}}</span></sc-for>
+      </div>
+    </div>
+    <div style="background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:14px;font-weight:700">약한 역 TOP 3</div>
+      <sc-for list="{{m.weak}}" as="w" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="flex:1;font-size:13px">{{w.name}}</span>
+          <span style="width:90px;height:6px;border-radius:3px;background:#16191F;overflow:hidden"><span style="display:block;height:6px;background:#7C9BFF;width:{{w.pct}}"></span></span>
+          <span style="width:34px;text-align:right;font-size:12px;font-weight:700;color:#7C9BFF">{{w.pct}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <a href="Mobile-Badges.dc.html" style="display:flex;align-items:center;min-height:52px;background:#0E1014;border:1px solid #23262E;border-radius:16px;padding:0 16px;gap:10px"><span style="flex:1;font-size:14px;font-weight:700">레벨 · 성취 배지</span><span style="font-size:12px;color:#7C9BFF;font-weight:700">Lv.4 ›</span></a>
+  </div>
+  <nav style="display:flex;background:#0E1014;border-top:1px solid #23262E;padding:10px 0 26px" aria-label="하단 메뉴">
+    <a href="Mobile-Home.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>홈</a>
+    <a href="Mobile-Map.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>노선도</a>
+    <a href="Mobile-Result.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>오답노트</a>
+    <a href="Mobile-Stats.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#fff"><span style="width:6px;height:6px;border-radius:50%;background:#7C9BFF"></span>통계</a>
+    <a href="Mobile-Generate.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#9AA1B2"><span style="width:6px;height:6px;border-radius:50%;background:#2B2F39"></span>문제 등록</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ci = (this.state && this.state.cert != null) ? this.state.cert : 0;
+    const cn = ['전체', 'DAP', 'SQLD'];
+    const certs = cn.map((n, i) => ({ name: n, on: i === ci, bg: i === ci ? '#16191F' : '#0E1014', border: i === ci ? '#3D63E0' : '#2B2F39', pick: () => this.setState({ cert: i }) }));
+    const data = [
+      { rate: '78%', solved: '142', time: '9시간', v: [12, 8, 15, 10, 14, 6, 9], weak: [['반정규화', 42], ['이력 모델', 48], ['MDM', 55]] },
+      { rate: '76%', solved: '118', time: '7시간', v: [10, 6, 12, 8, 12, 4, 6], weak: [['반정규화', 42], ['이력 모델', 48], ['MDM', 55]] },
+      { rate: '83%', solved: '24', time: '2시간', v: [2, 2, 3, 2, 2, 2, 3], weak: [['서브쿼리', 60], ['윈도우 함수', 64], ['조인', 70]] }
+    ];
+    const m = data[ci];
+    const days = ['월', '화', '수', '목', '금', '토', '일'];
+    const max = Math.max.apply(null, m.v);
+    const bars = m.v.map((v, i) => ({ v: v, d: days[i], h: Math.round(v / max * 60) + 'px', bg: i === 5 ? '#7C9BFF' : '#3D63E0' }));
+    return { certs: certs, m: { rate: m.rate, solved: m.solved, time: m.time, bars: bars, weak: m.weak.map((w) => ({ name: w[0], pct: w[1] + '%' })) } };
+  }
+}
+</script>
+</body>
+</html>
