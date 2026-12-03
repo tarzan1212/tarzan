@@ -138,21 +138,11 @@ function viewHome() {
       const st = stationStat(s); lq += st.total; ls += st.solved; if (st.status === 'done') done++;
       const lc = si === 0 ? 'transparent' : (st.status !== 'todo' ? 'var(--lc)' : 'var(--line2)');
       const rc = si === sts.length - 1 ? 'transparent' : (st.status === 'done' ? 'var(--lc)' : 'var(--line2)');
-      return `<button class="st ${st.status} ${S.selStation === s.id ? 'sel' : ''}" data-st="${s.id}" aria-label="${esc(l.name)} ${esc(s.name)} 역, ${st.solved}/${st.total}문제"><i class="l" style="background:${lc}"></i><i class="r" style="background:${rc}"></i><span class="node"><i></i></span><span class="nm">${esc(s.name)}</span><span class="sb">${st.solved}/${st.total}</span></button>`;
+      return `<button class="st ${st.status} " data-st="${s.id}" title="${esc(s.name)} · ${st.solved}/${st.total}문제 풀기" aria-label="${esc(l.name)} ${esc(s.name)} 역, ${st.solved}/${st.total}문제, 누르면 문제 풀이 시작"><i class="l" style="background:${lc}"></i><i class="r" style="background:${rc}"></i><span class="node"><i></i></span><span class="nm">${esc(s.name)}</span><span class="sb">${st.solved}/${st.total}</span></button>`;
     }).join('');
     tq += lq; ts += ls; td += done; tst += sts.length;
     return `<section class="card line-card" style="--lc:${lineColor(li)}"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}호선 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
   }).join('');
-  const sel = S.stations.find((s) => s.id === S.selStation);
-  let aside = `<div class="mute small">역을 누르면 자세한 내용을 볼 수 있어요.</div>`;
-  if (sel) {
-    const st = stationStat(sel), line = S.lines.find((l) => l.id === sel.line_id);
-    const left = st.total - st.solved;
-    aside = `<div class="mute small">${esc(line.name)}</div><h2>${esc(sel.name)}</h2><div class="row"><div><div class="xs mute">푼 문제</div><b style="font-size:20px">${st.solved} / ${st.total}</b></div><div><div class="xs mute">난이도</div><b style="font-size:20px">${'●'.repeat(sel.difficulty)}<span class="mute">${'●'.repeat(5 - sel.difficulty)}</span></b></div></div>
-    <div class="bar"><i style="width:${st.total ? Math.round(st.solved / st.total * 100) : 0}%"></i></div>
-    <div style="color:var(--blue2);font-weight:700" class="small">${st.total === 0 ? '아직 문제가 없어요. 먼저 문제를 등록해 보세요.' : (left <= 0 ? '이 역은 통과했어요!' : `${left}문제만 더 풀면 이 역을 통과해요!`)}</div>
-    <button class="btn pri" id="go" ${st.total ? '' : 'disabled'}>이 역 문제 풀기</button><a class="btn" href="#/register?station=${sel.id}">이 역에 문제 등록</a>`;
-  }
   const goal = S.settings.daily_goal || 10, today = todayCount(), lv = level();
   const week = ['월', '화', '수', '목', '금', '토', '일'];
   const now = new Date(), dow = (now.getDay() + 6) % 7;
@@ -162,10 +152,13 @@ function viewHome() {
   <div class="row"><div class="card col" style="flex:2 1 520px"><div class="xs" style="color:var(--blue2);font-weight:700">${esc(cert.full_name || cert.name)}</div><h1>${esc(cert.name)} 합격 노선</h1>
   <div class="row" style="gap:36px"><div><div class="xs mute">통과한 역</div><b style="font-size:28px">${td} / ${tst}</b></div><div><div class="xs mute">푼 문제</div><b style="font-size:28px">${ts} / ${tq}</b></div><div><div class="xs mute">시험까지</div><b style="font-size:28px">${esc(dday(cert))}</b></div><div><div class="xs mute">레벨</div><b style="font-size:28px">Lv.${lv.lv}</b></div></div></div>
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
-  <div class="row"><div class="col" style="flex:999 1 560px;min-width:0">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 노선이 없어요. 설정에서 노선을 추가하세요.</div>'}</div><aside class="card col" style="flex:1 1 300px" aria-label="선택한 역">${aside}</aside></div></div>`);
+  <div class="col" style="gap:16px">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 노선이 없어요. 설정에서 노선을 추가하세요.</div>'}</div></div>`);
   bindCertChips();
-  document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { S.selStation = Number(b.dataset.st); viewHome(); });
-  const go = document.getElementById('go'); if (go) go.onclick = () => startRun(sel.id);
+  document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => {
+    const id = Number(b.dataset.st), st = stationStat(S.stations.find((x) => x.id === id));
+    if (!st.total) { toast('이 역에는 아직 문제가 없어요. 문제를 등록해 보세요.'); location.hash = '#/register?station=' + id; return; }
+    startRun(id);
+  });
 }
 
 // ---------- 풀이 ----------
