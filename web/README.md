@@ -11,7 +11,7 @@
 ## 사용 순서
 1. Supabase 대시보드 > Authentication > Users에서 본인 계정을 만듭니다.
 2. 계정 생성 후 Authentication 설정에서 회원가입 허용을 끕니다.
-3. `web/` 폴더를 카페24(tarzan.co.kr)에 올립니다. 로컬에서 볼 때는 `python -m http.server` 등으로 열어야 합니다(파일을 직접 열면 모듈이 동작하지 않습니다).
+3. GitHub Pages로 배포합니다(master에 합치면 `web/` 폴더가 자동 배포됩니다). 로컬에서 볼 때는 `python -m http.server` 등으로 열어야 합니다(파일을 직접 열면 모듈이 동작하지 않습니다).
 4. 첫 로그인 후 "DAP 기본 노선 만들기"를 누릅니다.
 
 ## 아직 없는 기능
