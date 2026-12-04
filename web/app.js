@@ -2,6 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { DAP_SEED } from './seed.js';
 import { parseCSV, mapRows } from './csv.js';
+import { diagramUrl } from './diagrams.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
@@ -182,6 +183,7 @@ async function startRun(stationId, ids) {
 const imgCache = new Map();
 async function loadImage(path) {
   const el = document.getElementById('qimg'); if (!el) return;
+  if (path.startsWith('svg:')) { const u = diagramUrl(path.slice(4)); if (u) { el.src = u; el.style.display = 'block'; } return; }
   let url = imgCache.get(path);
   if (!url) {
     const { data } = await sb.storage.from('question-images').createSignedUrl(path, 3600);
