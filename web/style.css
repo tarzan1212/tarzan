@@ -73,3 +73,5 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .qn.ok{background:#E3F5EC;border-color:var(--ok)}
 .qn.bad{background:#FDE8EA;border-color:var(--bad)}
 .qn.cur{outline:2px solid var(--blue);outline-offset:1px}
+
+.qn .mk{position:absolute;left:4px;top:1px;font-size:10px;color:var(--blue2)}

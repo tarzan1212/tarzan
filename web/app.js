@@ -185,7 +185,8 @@ async function startRun(stationId, ids) {
     if (!qs.length) { toast('풀 수 있는 문제가 없어요.'); return; }
     const la = latestAttempts();
     // 틀렸던 문제와 안 푼 문제를 먼저
-    qs.sort((a, b) => (la.has(a.id) && la.get(a.id).correct ? 1 : 0) - (la.has(b.id) && la.get(b.id).correct ? 1 : 0));
+    const pri = (q) => { const t = la.get(q.id); if (!t) return 0; if (!t.correct || t.self_rating === 'hard') return 1; if (t.self_rating === 'unsure') return 2; return t.self_rating === 'known' ? 4 : 3; };
+    qs.sort((x, y) => pri(x) - pri(y));
     S.run = { stationId: stationId || null, qs: ids ? shuffle(qs) : qs, i: 0, results: [], answered: null, attemptId: null, t0: Date.now() };
     location.hash = '#/solve';
   } catch (e) { toast(e.message); }
@@ -243,12 +244,13 @@ function viewSolve() {
   <button class="btn pri" id="next">${R.i + 1 >= R.qs.length ? '결과 보기' : '다음 문제'}</button>` : '';
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
-  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
+  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
   <div class="col" style="gap:10px">${opts}</div>${extra}
   <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
     const r = R.results.find((y) => y.q.id === x.id) || LA.get(x.id);
-    return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}</button>`;
-  }).join('')}</div><div class="xs" style="color:var(--mute)">▣ 이미지 문제 · 초록 맞힌 문제 · 빨강 틀린 문제 · 흰색 안 푼 문제</div></div>
+    const lt = LA.get(x.id), mk = lt && lt.self_rating === 'known' ? '★' : lt && lt.self_rating === 'hard' ? '!' : lt && lt.self_rating === 'unsure' ? '?' : '';
+    return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}${mk ? `<b class="mk">${mk}</b>` : ''}</button>`;
+  }).join('')}</div><label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="skipKnown" ${R.skipKnown !== false ? 'checked' : ''}> 외웠어요로 표시한 문제는 다음 문제에서 건너뛰기</label><div class="xs" style="color:var(--mute)">▣ 이미지 · 초록 맞힘 · 빨강 틀림 · 흰색 안 푼 문제 · ★ 외웠어요 · ? 애매해요 · ! 어려워요</div></div>
   ${a ? noteHtml(q.station_id) : ''}
   <div><button class="btn sm" id="delq" style="color:var(--bad)">이 문제 삭제</button></div></div></main>`;
   if (q.image_path) loadImage(q.image_path);
@@ -266,7 +268,8 @@ function viewSolve() {
   document.querySelectorAll('[data-jump]').forEach((b) => b.onclick = () => { R.i = Number(b.dataset.jump); R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => answer(Number(b.dataset.pick)));
   document.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => rate(b.dataset.rate, b));
-  const nx = document.getElementById('next'); if (nx) nx.onclick = () => { R.i++; R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); };
+  const sk = document.getElementById('skipKnown'); if (sk) sk.onchange = () => { R.skipKnown = sk.checked; };
+  const nx = document.getElementById('next'); if (nx) nx.onclick = () => { R.i++; if (R.skipKnown !== false) { const L = latestAttempts(); while (R.i < R.qs.length && L.has(R.qs[R.i].id) && L.get(R.qs[R.i].id).self_rating === 'known' && L.get(R.qs[R.i].id).correct) R.i++; } R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); };
 }
 
 async function answer(picked) {
