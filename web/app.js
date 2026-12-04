@@ -239,8 +239,9 @@ function viewSolve() {
     if (a) { if (k + 1 === q.answer) { cls = 'ok'; mark = '정답'; } else if (k + 1 === a.picked) { cls = 'bad'; mark = '내 선택'; } }
     return `<button class="opt ${cls}" data-pick="${k + 1}" ${a ? 'disabled' : ''}><span class="n">${k + 1}</span><span style="flex:1">${esc(t)}</span><b class="xs" style="color:${cls === 'ok' ? 'var(--ok)' : 'var(--bad)'}">${mark}</b></button>`;
   }).join('');
+  const cur = S.attempts.find((x) => x.id === R.attemptId), rt = (cur && cur.self_rating) || 'unsure';
   const extra = a ? `<div class="card col" style="gap:8px"><b style="color:var(--blue2)" class="small">${a.correct ? '정답이에요!' : '아쉬워요'} · 해설</b><div class="small" style="line-height:1.6;color:var(--sub)">${esc(q.explanation || '해설이 없어요.')}</div></div>
-  <div class="pills" role="group" aria-label="자기 평가"><button class="pill" data-rate="hard">어려워요</button><button class="pill" data-rate="unsure">애매해요</button><button class="pill" data-rate="known">외웠어요</button></div>
+  <div class="pills" role="group" aria-label="자기 평가"><button class="pill${rt==="hard"?" on":""}" data-rate="hard">어려워요</button><button class="pill${rt==="unsure"?" on":""}" data-rate="unsure">애매해요</button><button class="pill${rt==="known"?" on":""}" data-rate="known">외웠어요</button></div>
   <button class="btn pri" id="next">${R.i + 1 >= R.qs.length ? '결과 보기' : '다음 문제'}</button>` : '';
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
@@ -279,8 +280,8 @@ async function answer(picked) {
   R.answered = { picked, correct };
   R.results = R.results.filter((y) => y.q.id !== q.id); R.results.push({ q, picked, correct });
   viewSolve();
-  const next = correct ? null : new Date(Date.now() + DAY).toISOString();
-  const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), next_review_at: next }).select('id,question_id,correct,self_rating,created_at,next_review_at').single();
+  const next = new Date(Date.now() + (correct ? 3 : 1) * DAY).toISOString();
+  const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), self_rating: 'unsure', next_review_at: next }).select('id,question_id,correct,self_rating,created_at,next_review_at').single();
   if (error) { toast('풀이 기록을 저장하지 못했어요: ' + error.message); return; }
   R.attemptId = data.id; S.attempts.push(data);
 }
