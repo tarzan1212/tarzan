@@ -1,4 +1,5 @@
-:root{--bg:#F4F6FB;--card:#FFFFFF;--card2:#EEF1F8;--line:#E1E6F0;--line2:#C9D0DF;--text:#151A24;--mute:#5A6478;--blue:#2F5BE0;--blue2:#2F5BE0;--ok:#0B8A5C;--bad:#D32F3C;--input:#FFFFFF;--sub:#3B4457;--lc:#2F5BE0}
+:root{--bg:#F4F6FB;--card:#FFFFFF;--card2:#EEF1F8;--line:#E1E6F0;--line2:#C9D0DF;--text:#151A24;--mute:#5A6478;--blue:#2F5BE0;--blue2:#2F5BE0;--ok:#0B8A5C;--bad:#D32F3C;--input:#FFFFFF;--sub:#3B4457;--lc:#2F5BE0;--pillon:#E8EEFF;--okbg:#E5F6EE;--badbg:#FDECEE;--nodebg:#FFFFFF}
+[data-theme=dark]{--bg:#0E121A;--card:#171C26;--card2:#222938;--line:#2A3243;--line2:#3B4559;--text:#E8ECF4;--mute:#9AA5BA;--blue:#4F73F0;--blue2:#8AA5FF;--ok:#3DCB8E;--bad:#FF7A85;--input:#1D2330;--sub:#B8C1D3;--pillon:#25305A;--okbg:#12362A;--badbg:#3B1A20;--nodebg:#171C26;color-scheme:dark}
 *{box-sizing:border-box}
 html{overflow-y:scroll;scrollbar-gutter:stable}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans KR',system-ui,sans-serif}
@@ -23,13 +24,17 @@ h1{font-size:30px;margin:0}h2{font-size:20px;margin:0}h3{font-size:16px;margin:0
 .btn.sm{min-height:44px;padding:0 16px;font-size:14px}
 .btn:disabled{opacity:.5;cursor:default}
 input,select,textarea{width:100%;background:var(--input);color:var(--text);border:1px solid var(--line2);border-radius:12px;padding:12px 14px}
+input[type=checkbox]{width:18px;height:18px;padding:0;flex:none;accent-color:var(--blue)}
+.chk{display:flex;align-items:center;gap:10px;margin:0;font-weight:500;color:var(--text);cursor:pointer;line-height:1.4}
+.tools{display:flex;align-items:center;gap:8px}
+button.chip{cursor:pointer}
 textarea{resize:vertical;line-height:1.55}
 label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-bottom:6px}
 .field{display:flex;flex-direction:column}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
 .pill{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line2);background:var(--card);color:var(--text);font-weight:700;font-size:14px;cursor:pointer;text-align:left}
-.pill.on{background:#E8EEFF;border-color:var(--blue)}
+.pill.on{background:var(--pillon);border-color:var(--blue)}
 .bar{height:8px;border-radius:4px;background:var(--card2);overflow:hidden}.bar>i{display:block;height:100%;background:var(--lc);border-radius:4px}
 .week{display:flex;justify-content:space-between}
 .dot{width:38px;height:38px;border-radius:50%;background:var(--card2);color:var(--mute);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
@@ -41,7 +46,7 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .st{flex:1 0 76px;min-width:76px;position:relative;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:var(--text);cursor:pointer;padding:0 2px}
 .st .l,.st .r{position:absolute;top:21px;height:4px}.st .l{left:0;right:50%}.st .r{left:50%;right:0}
 .st .node{position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
-.st .node i{width:26px;height:26px;border-radius:50%;border:5px solid var(--line2);background:#fff;display:block}
+.st .node i{width:26px;height:26px;border-radius:50%;border:5px solid var(--line2);background:var(--nodebg);display:block}
 .st.done .node i{background:var(--lc);border-color:var(--lc)}.st.now .node i{border-color:var(--lc)}
 .st.sel .node i{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--lc)}
 .st .nm{font-size:12px;font-weight:700;text-align:center;margin-top:4px;word-break:keep-all;color:var(--mute)}
@@ -49,8 +54,8 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .st .sb{font-size:11px;color:var(--mute);margin-top:2px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--text);cursor:pointer;min-height:48px;font-size:16px}
 .opt .n{width:28px;height:28px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
-.opt.ok{background:#E5F6EE;border-color:var(--ok)}.opt.ok .n{background:var(--ok);color:#fff}
-.opt.bad{background:#FDECEE;border-color:var(--bad)}.opt.bad .n{background:var(--bad);color:#fff}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}.opt.ok .n{background:var(--ok);color:#fff}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}.opt.bad .n{background:var(--bad);color:#fff}
 .q{font-size:20px;font-weight:700;line-height:1.55;white-space:pre-wrap}
 .stat{flex:1;min-width:120px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
 .stat b{display:block;font-size:24px}
@@ -62,7 +67,7 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 @media(max-width:720px){.grid2{grid-template-columns:1fr}h1{font-size:24px}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 12px 8px;min-height:0}
 .top .brand{grid-column:1;grid-row:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .chip{grid-column:2;grid-row:1;padding:5px 10px;font-size:12px;white-space:nowrap}
+.top .tools{grid-column:2;grid-row:1}.top .chip{padding:5px 10px;font-size:12px;white-space:nowrap}
 .top nav{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;gap:2px;overflow-x:auto}
 .top nav a{flex:1 0 auto;justify-content:center;padding:8px 10px;font-size:13px;white-space:nowrap}
 .wrap{padding:16px 12px 80px}.card{padding:16px}}
@@ -70,8 +75,8 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .qnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
 .qn{position:relative;padding:10px 0;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text);font-weight:700;cursor:pointer}
 .qn i{position:absolute;top:1px;right:4px;font-size:9px;font-style:normal;color:var(--mute)}
-.qn.ok{background:#E3F5EC;border-color:var(--ok)}
-.qn.bad{background:#FDE8EA;border-color:var(--bad)}
+.qn.ok{background:var(--okbg);border-color:var(--ok)}
+.qn.bad{background:var(--badbg);border-color:var(--bad)}
 .qn.cur{outline:2px solid var(--blue);outline-offset:1px}
 
 .qn .mk{position:absolute;left:4px;top:1px;font-size:10px;color:var(--blue2)}
