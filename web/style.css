@@ -43,7 +43,8 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .line-head{display:flex;align-items:center;gap:12px}
 .badge{width:34px;height:34px;border-radius:50%;background:var(--lc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
 .stations{display:flex;overflow-x:auto;padding-bottom:6px}
-.st{flex:1 0 76px;min-width:76px;position:relative;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:var(--text);cursor:pointer;padding:0 2px}
+.stw{flex:1 0 76px;min-width:76px;display:flex;flex-direction:column;align-items:center}
+.st{width:100%;position:relative;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:var(--text);cursor:pointer;padding:0 2px}
 .st .l,.st .r{position:absolute;top:21px;height:4px}.st .l{left:0;right:50%}.st .r{left:50%;right:0}
 .st .node{position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
 .st .node i{width:26px;height:26px;border-radius:50%;border:5px solid var(--line2);background:var(--nodebg);display:block}
@@ -80,3 +81,9 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .qn.cur{outline:2px solid var(--blue);outline-offset:1px}
 
 .qn .mk{position:absolute;left:4px;top:1px;font-size:10px;color:var(--blue2)}
+
+.learn{margin-top:6px;font-size:11px;font-weight:700;color:var(--lc,var(--blue2));border:1px solid var(--line2);border-radius:999px;padding:2px 10px;text-decoration:none;background:var(--card)}
+.learn:hover,.learn:focus-visible{border-color:var(--lc,var(--blue));background:var(--card2)}
+.lesson h1{margin:0 0 4px}.lesson h3{margin:18px 0 6px;padding-left:10px;border-left:4px solid var(--lc,var(--blue))}
+.lesson p{margin:4px 0;line-height:1.75;color:var(--sub)}.lesson ul{margin:4px 0;padding-left:20px;line-height:1.8;color:var(--sub)}.lesson li b,.lesson p b{color:var(--text)}
+.lesson .tip{margin:10px 0;padding:10px 14px;border-radius:10px;background:var(--pillon);color:var(--text);line-height:1.7;font-size:14px}

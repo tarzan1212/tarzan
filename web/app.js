@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { DAP_SEED } from './seed.js';
 import { parseCSV, mapRows } from './csv.js';
 import { diagramUrl } from './diagrams.js';
+import { LESSONS } from './lessons.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
@@ -159,7 +160,7 @@ function viewHome() {
       const st = stationStat(s); lq += st.total; ls += st.solved; if (st.status === 'done') done++;
       const lc = si === 0 ? 'transparent' : (st.status !== 'todo' ? 'var(--lc)' : 'var(--line2)');
       const rc = si === sts.length - 1 ? 'transparent' : (st.status === 'done' ? 'var(--lc)' : 'var(--line2)');
-      return `<button class="st ${st.status} " data-st="${s.id}" title="${esc(s.name)} · ${st.solved}/${st.total}문제 풀기" aria-label="${esc(l.name)} ${esc(s.name)} 역, ${st.solved}/${st.total}문제, 누르면 문제 풀이 시작"><i class="l" style="background:${lc}"></i><i class="r" style="background:${rc}"></i><span class="node"><i></i></span><span class="nm">${esc(s.name)}</span><span class="sb">${st.solved}/${st.total}</span></button>`;
+      return `<div class="stw"><button class="st ${st.status} " data-st="${s.id}" title="${esc(s.name)} · ${st.solved}/${st.total}문제 풀기" aria-label="${esc(l.name)} ${esc(s.name)} 역, ${st.solved}/${st.total}문제, 누르면 문제 풀이 시작"><i class="l" style="background:${lc}"></i><i class="r" style="background:${rc}"></i><span class="node"><i></i></span><span class="nm">${esc(s.name)}</span><span class="sb">${st.solved}/${st.total}</span></button><a class="learn" href="#/learn?station=${s.id}" aria-label="${esc(s.name)} 학습하기">학습</a></div>`;
     }).join('');
     tq += lq; ts += ls; td += done; tst += sts.length;
     return `<section class="card line-card" style="--lc:${lineColor(li)}"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}과목 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
@@ -182,6 +183,44 @@ function viewHome() {
     if (!st.total) { toast('이 역에는 아직 문제가 없어요. 문제를 등록해 보세요.'); location.hash = '#/register?station=' + id; return; }
     startRun(id);
   });
+}
+
+// ---------- 학습 ----------
+function lessonHtml(src) {
+  const out = []; let list = false;
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (const raw of src.trim().split('\n')) {
+    const ln = raw.trim();
+    if (!ln.startsWith('- ') && list) { out.push('</ul>'); list = false; }
+    if (!ln) continue;
+    if (ln.startsWith('## ')) out.push(`<h3>${inline(ln.slice(3))}</h3>`);
+    else if (ln.startsWith('- ')) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(ln.slice(2))}</li>`); }
+    else if (ln.startsWith('! ')) out.push(`<div class="tip">${inline(ln.slice(2))}</div>`);
+    else out.push(`<p>${inline(ln)}</p>`);
+  }
+  if (list) out.push('</ul>');
+  return out.join('');
+}
+function viewLearn() {
+  const id = Number(new URLSearchParams(location.hash.split('?')[1] || '').get('station'));
+  const st = S.stations.find((x) => x.id === id);
+  if (!st) { location.hash = '#/'; return; }
+  const line = S.lines.find((l) => l.id === st.line_id);
+  if (line && line.certification_id !== S.certId) S.certId = line.certification_id;
+  const lines = curLines(), li = lines.findIndex((l) => l.id === st.line_id);
+  const order = lines.flatMap((l) => S.stations.filter((x) => x.line_id === l.id));
+  const k = order.findIndex((x) => x.id === id), prev = order[k - 1], next = order[k + 1];
+  const body = LESSONS[st.name];
+  const stat = stationStat(st);
+  shell('#/', `<div class="col" style="gap:16px;max-width:860px">
+  <div class="row" style="align-items:center;gap:8px"><a class="btn sm" href="#/">← 노선도</a><span class="mute small">${li + 1}과목 · ${esc(line ? line.name : '')}</span></div>
+  <article class="card col lesson" style="--lc:${lineColor(li)}"><h1>${esc(st.name)}</h1>
+  ${body ? lessonHtml(body) : '<p class="mute">이 역에는 아직 학습 내용이 없어요.</p>'}
+  <p class="xs mute" style="margin-top:8px">DAP 가이드의 단원 구성을 따라 시험 포인트 위주로 새로 정리한 요약입니다.</p></article>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri" id="lgo" ${stat.total ? '' : 'disabled'}>이 역 문제 풀기 (${stat.total})</button>
+  ${prev ? `<a class="btn" href="#/learn?station=${prev.id}">← ${esc(prev.name)}</a>` : ''}${next ? `<a class="btn" href="#/learn?station=${next.id}">${esc(next.name)} →</a>` : ''}</div></div>`);
+  document.getElementById('lgo').onclick = () => startRun(id);
+  window.scrollTo(0, 0);
 }
 
 // ---------- 풀이 ----------
@@ -543,7 +582,7 @@ function route() {
   if (!S.session) return viewLogin();
   const h = (location.hash || '#/').split('?')[0];
   if (h !== '#/solve' && h !== '#/result') { /* 풀이 중이 아니면 유지 */ }
-  const map = { '#/': viewHome, '#/solve': viewSolve, '#/result': viewResult, '#/wrong': viewWrong, '#/stats': viewStats, '#/register': viewRegister, '#/csv': viewCsv, '#/settings': viewSettings };
+  const map = { '#/': viewHome, '#/solve': viewSolve, '#/result': viewResult, '#/wrong': viewWrong, '#/stats': viewStats, '#/register': viewRegister, '#/csv': viewCsv, '#/settings': viewSettings, '#/learn': viewLearn };
   try { (map[h] || viewHome)(); } catch (e) { $app.innerHTML = `<div class="wrap"><div class="card err">화면을 그리는 중 오류가 났어요: ${esc(e.message)}</div></div>`; }
 }
 window.addEventListener('hashchange', route);
