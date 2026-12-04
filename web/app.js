@@ -83,6 +83,9 @@ function dday(cert) {
 }
 const level = () => { const xp = S.attempts.length * 5 + S.attempts.filter((a) => a.correct).length * 10; return { xp, lv: Math.floor(xp / 200) + 1, into: xp % 200 }; };
 const curLines = () => S.lines.filter((l) => l.certification_id === S.certId);
+const isMine = (row) => !!row && !!S.session && row.user_id === S.session.user.id;
+const curCert = () => S.certs.find((c) => c.id === S.certId);
+const readOnlyNote = (what) => `<div class="card col" style="align-items:center;text-align:center;padding:40px 24px"><h2>공유받은 자격증이에요</h2><p class="mute small">${what}은(는) 소유자만 할 수 있어요. 위에서 내 자격증을 고르거나 설정에서 새 자격증을 추가하세요.</p><div class="pills"><a class="btn" href="#/">공부하러 가기</a></div></div>`;
 
 // ---------- 공통 화면 조각 ----------
 function shell(active, body) {
@@ -102,7 +105,7 @@ function toggleTheme() {
 function certChips() {
   if (!S.certs.length) return '';
   return `<div class="pills" role="group" aria-label="자격증 선택">${S.certs.map((c) =>
-    `<button class="pill ${c.id === S.certId ? 'on' : ''}" data-cert="${c.id}" aria-pressed="${c.id === S.certId}">${esc(c.name)} <span style="color:var(--blue2)">${esc(dday(c))}</span></button>`).join('')}</div>`;
+    `<button class="pill ${c.id === S.certId ? 'on' : ''}" data-cert="${c.id}" aria-pressed="${c.id === S.certId}">${esc(c.name)}${isMine(c) ? '' : ' <span class="xs" style="color:var(--mute)">공유받음</span>'} <span style="color:var(--blue2)">${esc(dday(c))}</span></button>`).join('')}</div>`;
 }
 function bindCertChips() {
   document.querySelectorAll('[data-cert]').forEach((b) => b.onclick = () => { S.certId = Number(b.dataset.cert); localStorage.setItem('certId', S.certId); S.selStation = null; route(); });
@@ -216,8 +219,8 @@ function noteHtml(stId) {
   const n = S.notes && S.notes.get(stId);
   const st = S.stations.find((s) => s.id === stId);
   return `<details class="card col" id="note" style="gap:10px"><summary style="cursor:pointer;font-weight:700">이 역 핵심노트${st ? ' · ' + esc(st.name) : ''}</summary>
-  <div id="noteView" class="small" style="white-space:pre-wrap;line-height:1.75;color:var(--sub)">${n && n.body ? esc(n.body) : '아직 노트가 없어요. 수정을 눌러 직접 적어 보세요.'}</div>
-  <div><button class="btn sm" id="noteEdit" type="button">수정</button></div></details>`;
+  <div id="noteView" class="small" style="white-space:pre-wrap;line-height:1.75;color:var(--sub)">${n && n.body ? esc(n.body) : (isMine(st) ? '아직 노트가 없어요. 수정을 눌러 직접 적어 보세요.' : '아직 노트가 없어요.')}</div>
+  ${isMine(st) ? '<div><button class="btn sm" id="noteEdit" type="button">수정</button></div>' : ''}</details>`;
 }
 function bindNote(stId) {
   const eb = document.getElementById('noteEdit'); if (!eb) return;
@@ -262,11 +265,12 @@ function viewSolve() {
     return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}${mk ? `<b class="mk">${mk}</b>` : ''}</button>`;
   }).join('')}</div><label class="small chk"><input type="checkbox" id="skipKnown" ${R.skipKnown !== false ? 'checked' : ''}> 외웠어요로 표시한 문제는 다음 문제에서 건너뛰기</label><div class="xs" style="color:var(--mute)">▣ 이미지 · 초록 맞힘 · 빨강 틀림 · 흰색 안 푼 문제 · ★ 외웠어요 · ? 애매해요 · ! 어려워요</div></div>
   ${a ? noteHtml(q.station_id) : ''}
-  <div><button class="btn sm" id="delq" style="color:var(--bad)">이 문제 삭제</button></div></div></main>`;
+  ${isMine(S.stations.find((x) => x.id === q.station_id)) ? '<div><button class="btn sm" id="delq" style="color:var(--bad)">이 문제 삭제</button></div>' : ''}</div></main>`;
   if (q.image_path) loadImage(q.image_path);
   document.getElementById('quit').onclick = () => { S.run = null; };
   if (a) bindNote(q.station_id);
-  document.getElementById('delq').onclick = async () => {
+  const delq = document.getElementById('delq');
+  if (delq) delq.onclick = async () => {
     if (!confirm('이 문제를 삭제할까요? 풀이 기록도 함께 삭제되고 되돌릴 수 없어요.')) return;
     const { error } = await sb.from('questions').delete().eq('id', q.id);
     if (error) return toast(error.message);
@@ -338,6 +342,8 @@ function viewStats() {
 
 // ---------- 문제 등록 ----------
 function viewRegister() {
+  { const pc = new URLSearchParams((location.hash.split('?')[1] || '')); const ps = S.stations.find((x) => x.id === Number(pc.get('station'))); if (ps) { const pl = S.lines.find((x) => x.id === ps.line_id); if (pl) S.certId = pl.certification_id; } }
+  if (curCert() && !isMine(curCert())) { shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>문제 등록</h1>${certChips()}${readOnlyNote('문제 등록')}</div>`); bindCertChips(); return; }
   const params = new URLSearchParams((location.hash.split('?')[1] || ''));
   const pre = S.stations.find((s) => s.id === Number(params.get('station')));
   if (pre) { const l = S.lines.find((x) => x.id === pre.line_id); if (l) S.certId = l.certification_id; }
@@ -394,6 +400,7 @@ function viewRegister() {
 
 // ---------- CSV 가져오기 ----------
 function viewCsv() {
+  if (curCert() && !isMine(curCert())) { shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>CSV 가져오기</h1>${certChips()}${readOnlyNote('CSV 가져오기')}</div>`); bindCertChips(); return; }
   shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>CSV 가져오기</h1><div class="pills"><a class="pill" href="#/register">직접 등록</a><a class="pill on" href="#/csv">CSV 가져오기</a></div>
   <div class="card col"><p class="small mute" style="margin:0;line-height:1.6">첫 줄(머리글)에 다음 열 이름이 있어야 해요: <b>문제, 보기1, 보기2, 보기3, 보기4, 정답</b>. 선택 열: 과목, 역, 해설, 난이도. 과목·역이 비어 있으면 아래에서 고른 역으로 들어가요. 없는 역 이름은 새로 만들어요.</p>
   <div class="grid2"><div class="field"><label for="cc">자격증</label><select id="cc">${S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="cl">기본 과목</label><select id="cl"></select></div></div>
@@ -443,11 +450,37 @@ function viewCsv() {
   };
 }
 
+// ---------- 공유 ----------
+async function toggleSharePanel(cid) {
+  const box = document.getElementById('share-' + cid); if (!box) return;
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  box.style.display = 'flex'; box.textContent = '불러오는 중…';
+  const draw = async () => {
+    const { data, error } = await sb.rpc('list_cert_shares', { p_cert_id: cid });
+    if (error) { box.textContent = error.message; return; }
+    box.innerHTML = `<div class="small mute">여기에 추가한 계정은 이 자격증의 문제와 핵심노트를 읽고 풀 수 있어요. 풀이 기록은 각자 따로 쌓여요.</div>
+    ${data.length ? data.map((u) => `<div class="row" style="justify-content:space-between;align-items:center"><span class="small">${esc(u.email)}</span><button class="btn sm" type="button" data-unshare="${u.user_id}" style="color:var(--bad)">공유 해제</button></div>`).join('') : '<div class="small mute">아직 공유한 계정이 없어요.</div>'}
+    <form class="row" data-shareform style="align-items:flex-end"><div class="field" style="flex:1 1 200px"><label>공유할 계정 이메일</label><input type="email" name="em" required placeholder="예: testtrain@gmail.com"></div><button class="btn pri sm" type="submit">공유 추가</button></form>`;
+    box.querySelector('[data-shareform]').onsubmit = async (e) => {
+      e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
+      const { error: er } = await sb.rpc('share_cert', { p_cert_id: cid, p_email: new FormData(e.target).get('em') });
+      if (er) { btn.disabled = false; return toast(er.message); }
+      toast('공유했어요.'); draw();
+    };
+    box.querySelectorAll('[data-unshare]').forEach((x) => x.onclick = async () => {
+      if (!confirm('이 계정의 공유를 해제할까요? 그 계정에 쌓인 풀이 기록은 남지만 문제는 더 이상 보이지 않아요.')) return;
+      const { error: er } = await sb.from('cert_shares').delete().eq('cert_id', cid).eq('user_id', x.dataset.unshare);
+      if (er) return toast(er.message); toast('해제했어요.'); draw();
+    });
+  };
+  draw();
+}
+
 // ---------- 설정 ----------
 function viewSettings() {
   shell('#/settings', `<div class="col" style="max-width:760px;gap:16px"><h1>설정</h1>
   <form class="card col" id="gf"><h3>하루 목표</h3><div class="field"><label for="gg">하루에 풀 문제 수</label><input id="gg" type="number" min="1" max="200" value="${S.settings.daily_goal || 10}"></div><div><button class="btn pri" type="submit">저장</button></div></form>
-  <div class="card col"><h3>자격증</h3>${S.certs.map((c) => `<form class="row cform" data-id="${c.id}" style="align-items:flex-end"><div class="field" style="flex:1 1 160px"><label>이름</label><input name="name" value="${esc(c.name)}" required></div><div class="field" style="flex:1 1 160px"><label>시험일</label><input name="exam_date" type="date" value="${c.exam_date || ''}"></div><button class="btn sm" type="submit">저장</button><button class="btn sm" type="button" data-delcert="${c.id}" style="color:var(--bad)">삭제</button></form>`).join('') || '<div class="mute small">자격증이 없어요.</div>'}
+  <div class="card col"><h3>자격증</h3>${S.certs.map((c) => isMine(c) ? `<div class="col" style="gap:8px"><form class="row cform" data-id="${c.id}" style="align-items:flex-end"><div class="field" style="flex:1 1 160px"><label>이름</label><input name="name" value="${esc(c.name)}" required></div><div class="field" style="flex:1 1 160px"><label>시험일</label><input name="exam_date" type="date" value="${c.exam_date || ''}"></div><button class="btn sm" type="submit">저장</button><button class="btn sm" type="button" data-sharecert="${c.id}">공유</button><button class="btn sm" type="button" data-delcert="${c.id}" style="color:var(--bad)">삭제</button></form><div id="share-${c.id}" class="col" style="gap:8px;display:none;background:var(--card2);border-radius:10px;padding:12px"></div></div>` : `<div class="row" style="justify-content:space-between;align-items:center"><div><b>${esc(c.name)}</b> <span class="xs mute">공유받은 자격증 (읽기 전용)</span></div></div>`).join('') || '<div class="mute small">자격증이 없어요.</div>'}
   <form class="row" id="nf" style="align-items:flex-end;border-top:1px solid var(--line);padding-top:14px"><div class="field" style="flex:1 1 160px"><label for="nn">새 자격증 이름</label><input id="nn" required placeholder="예: SQLD"></div><div class="field" style="flex:1 1 160px"><label for="nd">시험일 (선택)</label><input id="nd" type="date"></div><button class="btn pri sm" type="submit">추가</button></form></div>
   <div class="card col"><h3>계정</h3><div><button class="btn" id="out">로그아웃</button></div></div></div>`);
   document.getElementById('gf').onsubmit = async (e) => {
@@ -460,6 +493,7 @@ function viewSettings() {
     const { error } = await sb.from('certifications').update({ name: fd.get('name').trim(), exam_date: fd.get('exam_date') || null }).eq('id', Number(f.dataset.id));
     if (error) return toast(error.message); await loadAll(); toast('저장했어요.'); viewSettings();
   });
+  document.querySelectorAll('[data-sharecert]').forEach((b) => b.onclick = () => toggleSharePanel(Number(b.dataset.sharecert)));
   document.querySelectorAll('[data-delcert]').forEach((b) => b.onclick = async () => {
     const id = Number(b.dataset.delcert), c = S.certs.find((x) => x.id === id); if (!c) return;
     const lineIds = S.lines.filter((l) => l.certification_id === id).map((l) => l.id);
