@@ -65,3 +65,10 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .top nav{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;gap:2px;overflow-x:auto}
 .top nav a{flex:1 0 auto;justify-content:center;padding:8px 10px;font-size:13px;white-space:nowrap}
 .wrap{padding:16px 12px 80px}.card{padding:16px}}
+
+.qnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.qn{position:relative;padding:10px 0;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text);font-weight:700;cursor:pointer}
+.qn i{position:absolute;top:1px;right:4px;font-size:9px;font-style:normal;color:var(--mute)}
+.qn.ok{background:#E3F5EC;border-color:var(--ok)}
+.qn.bad{background:#FDE8EA;border-color:var(--bad)}
+.qn.cur{outline:2px solid var(--blue);outline-offset:1px}
