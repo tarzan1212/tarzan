@@ -78,7 +78,7 @@ const curLines = () => S.lines.filter((l) => l.certification_id === S.certId);
 
 // ---------- 공통 화면 조각 ----------
 function shell(active, body) {
-  const nav = [['#/', '노선도'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
+  const nav = [['#/', 'DAP 공부하기'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
     .map(([h, t]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${t}</a>`).join('');
   $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="chip">연속 ${streakDays()}일</span></header><main class="wrap">${body}</main>`;
 }
@@ -126,7 +126,7 @@ const lineColor = (i) => LINE_COLORS[i % LINE_COLORS.length];
 function viewHome() {
   const cert = S.certs.find((c) => c.id === S.certId);
   if (!cert) {
-    shell('#/', `<div class="card col" style="align-items:center;text-align:center;padding:48px 24px"><h2>아직 자격증이 없어요</h2><p class="mute small">DAP 기본 노선(4개 노선, 36개 역)을 만들거나, 설정에서 새 자격증을 추가하세요.</p><div class="pills"><button class="btn pri" id="seed">DAP 기본 노선 만들기</button><a class="btn" href="#/settings">새 자격증 추가</a></div></div>`);
+    shell('#/', `<div class="card col" style="align-items:center;text-align:center;padding:48px 24px"><h2>아직 자격증이 없어요</h2><p class="mute small">DAP 기본 과목(7개 과목, 36개 역)을 만들거나, 설정에서 새 자격증을 추가하세요.</p><div class="pills"><button class="btn pri" id="seed">DAP 기본 과목 만들기</button><a class="btn" href="#/settings">새 자격증 추가</a></div></div>`);
     document.getElementById('seed').onclick = async (e) => { e.target.disabled = true; try { await seedDAP(); } catch (x) { toast(x.message); e.target.disabled = false; } };
     return;
   }
@@ -142,7 +142,7 @@ function viewHome() {
       return `<button class="st ${st.status} " data-st="${s.id}" title="${esc(s.name)} · ${st.solved}/${st.total}문제 풀기" aria-label="${esc(l.name)} ${esc(s.name)} 역, ${st.solved}/${st.total}문제, 누르면 문제 풀이 시작"><i class="l" style="background:${lc}"></i><i class="r" style="background:${rc}"></i><span class="node"><i></i></span><span class="nm">${esc(s.name)}</span><span class="sb">${st.solved}/${st.total}</span></button>`;
     }).join('');
     tq += lq; ts += ls; td += done; tst += sts.length;
-    return `<section class="card line-card" style="--lc:${lineColor(li)}"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}호선 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
+    return `<section class="card line-card" style="--lc:${lineColor(li)}"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}과목 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
   }).join('');
   const goal = S.settings.daily_goal || 10, today = todayCount(), lv = level();
   const week = ['월', '화', '수', '목', '금', '토', '일'];
@@ -150,10 +150,10 @@ function viewHome() {
   const days = new Set(S.attempts.map((a) => localDay(a.created_at)));
   const dots = week.map((w, i) => { const d = new Date(now.getTime() + (i - dow) * DAY); return `<span class="dot ${days.has(localDay(d)) ? 'on' : ''} ${i === dow && !days.has(localDay(d)) ? 'today' : ''}">${w}</span>`; }).join('');
   shell('#/', `<div class="col" style="gap:20px">${certChips()}
-  <div class="row"><div class="card col" style="flex:2 1 520px"><div class="xs" style="color:var(--blue2);font-weight:700">${esc(cert.full_name || cert.name)}</div><h1>${esc(cert.name)} 합격 노선</h1>
+  <div class="row"><div class="card col" style="flex:2 1 520px"><div class="xs" style="color:var(--blue2);font-weight:700">${esc(cert.full_name || cert.name)}</div><h1>${esc(cert.name)} 공부하기</h1>
   <div class="row" style="gap:36px"><div><div class="xs mute">통과한 역</div><b style="font-size:28px">${td} / ${tst}</b></div><div><div class="xs mute">푼 문제</div><b style="font-size:28px">${ts} / ${tq}</b></div><div><div class="xs mute">시험까지</div><b style="font-size:28px">${esc(dday(cert))}</b></div><div><div class="xs mute">레벨</div><b style="font-size:28px">Lv.${lv.lv}</b></div></div></div>
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
-  <div class="col" style="gap:16px">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 노선이 없어요. 설정에서 노선을 추가하세요.</div>'}</div></div>`);
+  <div class="col" style="gap:16px">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
   bindCertChips();
   document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => {
     const id = Number(b.dataset.st), st = stationStat(S.stations.find((x) => x.id === id));
@@ -246,7 +246,7 @@ function viewResult() {
   const n = R.results.length, ok = R.results.filter((x) => x.correct).length, wrong = R.results.filter((x) => !x.correct);
   shell('#/', `<div class="col" style="max-width:720px;margin:0 auto;gap:16px"><div class="card col"><div class="xs mute">정답률</div><div style="font-size:52px;font-weight:700">${n ? Math.round(ok / n * 100) : 0}%</div><div class="bar"><i style="width:${n ? Math.round(ok / n * 100) : 0}%"></i></div><div class="small" style="color:var(--blue2)">${n}문제 중 ${ok}문제 정답 · +${n * 5 + ok * 10} XP</div></div>
   <h3>틀린 문제 (${wrong.length})</h3>${wrong.map((x) => `<div class="card small">${esc(x.q.body)}</div>`).join('') || '<div class="card mute small">틀린 문제가 없어요!</div>'}
-  <div class="pills"><button class="btn pri" id="again" ${wrong.length ? '' : 'disabled'}>오답만 다시 풀기 (${wrong.length})</button><a class="btn" href="#/" id="back">노선도로</a></div></div>`);
+  <div class="pills"><button class="btn pri" id="again" ${wrong.length ? '' : 'disabled'}>오답만 다시 풀기 (${wrong.length})</button><a class="btn" href="#/" id="back">공부하기로</a></div></div>`);
   document.getElementById('again').onclick = () => startRun(null, wrong.map((x) => x.q.id));
   document.getElementById('back').onclick = () => { S.run = null; };
 }
@@ -284,8 +284,8 @@ function viewRegister() {
   const certOpt = S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>문제 등록</h1>
   <div class="pills"><a class="pill on" href="#/register">직접 등록</a><a class="pill" href="#/csv">CSV 가져오기</a></div>
-  ${!S.certs.length ? '<div class="card mute">먼저 홈에서 노선을 만들어 주세요.</div>' : `<form class="card col" id="rf" style="gap:16px">
-  <div class="grid2"><div class="field"><label for="rc">자격증</label><select id="rc">${certOpt}</select></div><div class="field"><label for="rl">노선</label><select id="rl"></select></div></div>
+  ${!S.certs.length ? '<div class="card mute">먼저 홈에서 과목을 만들어 주세요.</div>' : `<form class="card col" id="rf" style="gap:16px">
+  <div class="grid2"><div class="field"><label for="rc">자격증</label><select id="rc">${certOpt}</select></div><div class="field"><label for="rl">과목</label><select id="rl"></select></div></div>
   <div class="field"><label for="rs">역</label><select id="rs"></select></div>
   <div class="field"><label for="rb">문제 본문</label><textarea id="rb" rows="3" required></textarea></div>
   <fieldset style="border:0;padding:0;margin:0" class="col"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
@@ -333,8 +333,8 @@ function viewRegister() {
 // ---------- CSV 가져오기 ----------
 function viewCsv() {
   shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>CSV 가져오기</h1><div class="pills"><a class="pill" href="#/register">직접 등록</a><a class="pill on" href="#/csv">CSV 가져오기</a></div>
-  <div class="card col"><p class="small mute" style="margin:0;line-height:1.6">첫 줄(머리글)에 다음 열 이름이 있어야 해요: <b>문제, 보기1, 보기2, 보기3, 보기4, 정답</b>. 선택 열: 노선, 역, 해설, 난이도. 노선·역이 비어 있으면 아래에서 고른 역으로 들어가요. 없는 역 이름은 새로 만들어요.</p>
-  <div class="grid2"><div class="field"><label for="cc">자격증</label><select id="cc">${S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="cl">기본 노선</label><select id="cl"></select></div></div>
+  <div class="card col"><p class="small mute" style="margin:0;line-height:1.6">첫 줄(머리글)에 다음 열 이름이 있어야 해요: <b>문제, 보기1, 보기2, 보기3, 보기4, 정답</b>. 선택 열: 과목, 역, 해설, 난이도. 과목·역이 비어 있으면 아래에서 고른 역으로 들어가요. 없는 역 이름은 새로 만들어요.</p>
+  <div class="grid2"><div class="field"><label for="cc">자격증</label><select id="cc">${S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="cl">기본 과목</label><select id="cl"></select></div></div>
   <div class="field"><label for="cs">기본 역</label><select id="cs"></select></div>
   <div class="field"><label for="cf">CSV 파일 (UTF-8)</label><input id="cf" type="file" accept=".csv,text/csv"></div>
   <div id="pv" class="small"></div><div><button class="btn pri" id="imp" disabled>가져오기</button></div></div></div>`);
