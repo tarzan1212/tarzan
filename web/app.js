@@ -208,9 +208,14 @@ function viewSolve() {
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
   <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
-  <div class="col" style="gap:10px">${opts}</div>${extra}</div></main>`;
+  <div class="col" style="gap:10px">${opts}</div>${extra}
+  <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
+    const r = R.results.find((y) => y.q.id === x.id);
+    return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}</button>`;
+  }).join('')}</div><div class="xs" style="color:var(--mute)">▣ 이미지 문제 · 초록 정답 · 빨강 오답</div></div></div></main>`;
   if (q.image_path) loadImage(q.image_path);
   document.getElementById('quit').onclick = () => { S.run = null; };
+  document.querySelectorAll('[data-jump]').forEach((b) => b.onclick = () => { R.i = Number(b.dataset.jump); R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => answer(Number(b.dataset.pick)));
   document.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => rate(b.dataset.rate, b));
   const nx = document.getElementById('next'); if (nx) nx.onclick = () => { R.i++; R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); };
@@ -221,7 +226,7 @@ async function answer(picked) {
   if (R.answered) return;
   const correct = picked === q.answer;
   R.answered = { picked, correct };
-  R.results.push({ q, picked, correct });
+  R.results = R.results.filter((y) => y.q.id !== q.id); R.results.push({ q, picked, correct });
   viewSolve();
   const next = correct ? null : new Date(Date.now() + DAY).toISOString();
   const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), next_review_at: next }).select('id,question_id,correct,self_rating,created_at').single();
