@@ -212,9 +212,19 @@ function viewSolve() {
   <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
     const r = R.results.find((y) => y.q.id === x.id);
     return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}</button>`;
-  }).join('')}</div><div class="xs" style="color:var(--mute)">▣ 이미지 문제 · 초록 정답 · 빨강 오답</div></div></div></main>`;
+  }).join('')}</div><div class="xs" style="color:var(--mute)">▣ 이미지 문제 · 초록 정답 · 빨강 오답</div></div>
+  <div><button class="btn sm" id="delq" style="color:var(--bad)">이 문제 삭제</button></div></div></main>`;
   if (q.image_path) loadImage(q.image_path);
   document.getElementById('quit').onclick = () => { S.run = null; };
+  document.getElementById('delq').onclick = async () => {
+    if (!confirm('이 문제를 삭제할까요? 풀이 기록도 함께 삭제되고 되돌릴 수 없어요.')) return;
+    const { error } = await sb.from('questions').delete().eq('id', q.id);
+    if (error) return toast(error.message);
+    R.qs.splice(R.i, 1); R.results = R.results.filter((y) => y.q.id !== q.id);
+    R.answered = null; R.attemptId = null; S.questions = (S.questions || []).filter((x) => x.id !== q.id);
+    toast('삭제했어요.'); if (!R.qs.length) { S.run = null; location.hash = '#/'; return; }
+    if (R.i >= R.qs.length) R.i = R.qs.length - 1; viewSolve();
+  };
   document.querySelectorAll('[data-jump]').forEach((b) => b.onclick = () => { R.i = Number(b.dataset.jump); R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => answer(Number(b.dataset.pick)));
   document.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => rate(b.dataset.rate, b));
@@ -385,7 +395,7 @@ function viewCsv() {
 function viewSettings() {
   shell('#/settings', `<div class="col" style="max-width:760px;gap:16px"><h1>설정</h1>
   <form class="card col" id="gf"><h3>하루 목표</h3><div class="field"><label for="gg">하루에 풀 문제 수</label><input id="gg" type="number" min="1" max="200" value="${S.settings.daily_goal || 10}"></div><div><button class="btn pri" type="submit">저장</button></div></form>
-  <div class="card col"><h3>자격증</h3>${S.certs.map((c) => `<form class="row cform" data-id="${c.id}" style="align-items:flex-end"><div class="field" style="flex:1 1 160px"><label>이름</label><input name="name" value="${esc(c.name)}" required></div><div class="field" style="flex:1 1 160px"><label>시험일</label><input name="exam_date" type="date" value="${c.exam_date || ''}"></div><button class="btn sm" type="submit">저장</button></form>`).join('') || '<div class="mute small">자격증이 없어요.</div>'}
+  <div class="card col"><h3>자격증</h3>${S.certs.map((c) => `<form class="row cform" data-id="${c.id}" style="align-items:flex-end"><div class="field" style="flex:1 1 160px"><label>이름</label><input name="name" value="${esc(c.name)}" required></div><div class="field" style="flex:1 1 160px"><label>시험일</label><input name="exam_date" type="date" value="${c.exam_date || ''}"></div><button class="btn sm" type="submit">저장</button><button class="btn sm" type="button" data-delcert="${c.id}" style="color:var(--bad)">삭제</button></form>`).join('') || '<div class="mute small">자격증이 없어요.</div>'}
   <form class="row" id="nf" style="align-items:flex-end;border-top:1px solid var(--line);padding-top:14px"><div class="field" style="flex:1 1 160px"><label for="nn">새 자격증 이름</label><input id="nn" required placeholder="예: SQLD"></div><div class="field" style="flex:1 1 160px"><label for="nd">시험일 (선택)</label><input id="nd" type="date"></div><button class="btn pri sm" type="submit">추가</button></form></div>
   <div class="card col"><h3>계정</h3><div><button class="btn" id="out">로그아웃</button></div></div></div>`);
   document.getElementById('gf').onsubmit = async (e) => {
@@ -398,10 +408,23 @@ function viewSettings() {
     const { error } = await sb.from('certifications').update({ name: fd.get('name').trim(), exam_date: fd.get('exam_date') || null }).eq('id', Number(f.dataset.id));
     if (error) return toast(error.message); await loadAll(); toast('저장했어요.'); viewSettings();
   });
+  document.querySelectorAll('[data-delcert]').forEach((b) => b.onclick = async () => {
+    const id = Number(b.dataset.delcert), c = S.certs.find((x) => x.id === id); if (!c) return;
+    const lineIds = S.lines.filter((l) => l.certification_id === id).map((l) => l.id);
+    const stIds = S.stations.filter((s) => lineIds.includes(s.line_id)).map((s) => s.id);
+    const { count } = await sb.from('questions').select('id', { count: 'exact', head: true }).in('station_id', stIds.length ? stIds : [-1]);
+    if (!confirm(`'${c.name}' 자격증을 삭제할까요?\n과목 ${lineIds.length}개, 역 ${stIds.length}개, 문제 ${count || 0}개와 풀이 기록이 모두 함께 삭제되고 되돌릴 수 없어요.`)) return;
+    b.disabled = true;
+    const { error } = await sb.from('certifications').delete().eq('id', id);
+    if (error) { b.disabled = false; return toast(error.message); }
+    if (S.certId === id) S.certId = null;
+    await loadAll(); toast('삭제했어요.'); viewSettings();
+  });
   document.getElementById('nf').onsubmit = async (e) => {
     e.preventDefault();
+    const sbtn = e.target.querySelector('button[type=submit]'); if (sbtn.disabled) return; sbtn.disabled = true;
     const { error } = await sb.from('certifications').insert({ name: document.getElementById('nn').value.trim(), exam_date: document.getElementById('nd').value || null, sort_order: S.certs.length });
-    if (error) return toast(error.message); await loadAll(); toast('추가했어요.'); viewSettings();
+    if (error) { sbtn.disabled = false; return toast(error.message); } await loadAll(); toast('추가했어요.'); viewSettings();
   };
   document.getElementById('out').onclick = () => sb.auth.signOut();
 }
