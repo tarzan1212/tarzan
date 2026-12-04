@@ -33,16 +33,17 @@ async function fetchAll(table, cols, order) {
 }
 
 async function loadAll() {
-  const [certs, lines, stations, questions, attempts, st] = await Promise.all([
+  const [certs, lines, stations, questions, attempts, st, notes] = await Promise.all([
     fetchAll('certifications', '*', 'id'), fetchAll('lines', '*', 'id'), fetchAll('stations', '*', 'id'),
     fetchAll('questions', 'id,station_id,answer,difficulty,review_status', 'id'),
     fetchAll('attempts', 'id,question_id,correct,self_rating,created_at,next_review_at', 'id'),
-    sb.from('user_settings').select('*').maybeSingle()
+    sb.from('user_settings').select('*').maybeSingle(),
+    fetchAll('station_notes', '*', 'id').catch(() => [])
   ]);
   S.certs = certs.filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
   S.lines = lines.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
   S.stations = stations.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-  S.questions = questions; S.attempts = attempts;
+  S.questions = questions; S.attempts = attempts; S.notes = new Map(notes.map((n) => [n.station_id, n]));
   if (st.data) S.settings = st.data;
   else { await sb.from('user_settings').insert({}); }
   const saved = Number(localStorage.getItem('certId'));
@@ -202,6 +203,30 @@ async function loadImage(path) {
   if (url) { el.src = url; el.style.display = 'block'; }
 }
 
+function noteHtml(stId) {
+  const n = S.notes && S.notes.get(stId);
+  const st = S.stations.find((s) => s.id === stId);
+  return `<details class="card col" id="note" style="gap:10px"><summary style="cursor:pointer;font-weight:700">이 역 핵심노트${st ? ' · ' + esc(st.name) : ''}</summary>
+  <div id="noteView" class="small" style="white-space:pre-wrap;line-height:1.75;color:var(--sub)">${n && n.body ? esc(n.body) : '아직 노트가 없어요. 수정을 눌러 직접 적어 보세요.'}</div>
+  <div><button class="btn sm" id="noteEdit" type="button">수정</button></div></details>`;
+}
+function bindNote(stId) {
+  const eb = document.getElementById('noteEdit'); if (!eb) return;
+  eb.onclick = () => {
+    const n = S.notes.get(stId), view = document.getElementById('noteView');
+    view.outerHTML = `<textarea id="noteTa" rows="10" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:10px;font:inherit;line-height:1.6">${esc(n ? n.body : '')}</textarea>`;
+    eb.textContent = '저장';
+    eb.onclick = async () => {
+      eb.disabled = true;
+      const body = document.getElementById('noteTa').value;
+      const { data, error } = await sb.from('station_notes').upsert({ station_id: stId, body, updated_at: new Date().toISOString() }, { onConflict: 'station_id' }).select().single();
+      if (error) { eb.disabled = false; return toast(error.message); }
+      S.notes.set(stId, data); toast('저장했어요.'); viewSolve();
+      const d = document.getElementById('note'); if (d) d.open = true;
+    };
+  };
+}
+
 function viewSolve() {
   const R = S.run;
   if (!R) { location.hash = '#/'; return; }
@@ -224,9 +249,11 @@ function viewSolve() {
     const r = R.results.find((y) => y.q.id === x.id) || LA.get(x.id);
     return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}</button>`;
   }).join('')}</div><div class="xs" style="color:var(--mute)">▣ 이미지 문제 · 초록 맞힌 문제 · 빨강 틀린 문제 · 흰색 안 푼 문제</div></div>
+  ${a ? noteHtml(q.station_id) : ''}
   <div><button class="btn sm" id="delq" style="color:var(--bad)">이 문제 삭제</button></div></div></main>`;
   if (q.image_path) loadImage(q.image_path);
   document.getElementById('quit').onclick = () => { S.run = null; };
+  if (a) bindNote(q.station_id);
   document.getElementById('delq').onclick = async () => {
     if (!confirm('이 문제를 삭제할까요? 풀이 기록도 함께 삭제되고 되돌릴 수 없어요.')) return;
     const { error } = await sb.from('questions').delete().eq('id', q.id);
