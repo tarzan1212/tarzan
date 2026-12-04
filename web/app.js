@@ -89,7 +89,15 @@ function shell(active, body) {
   const cur = S.certs && S.certs.find((c) => c.id === S.certId);
   const nav = [['#/', (cur ? cur.name : 'DAP') + ' 공부하기'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
     .map(([h, t]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${t}</a>`).join('');
-  $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="chip">연속 ${streakDays()}일</span></header><main class="wrap">${body}</main>`;
+  $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="tools"><button class="chip" id="themeBtn" type="button" aria-label="화면 밝기 전환">${document.documentElement.dataset.theme === 'dark' ? '밝게' : '어둡게'}</button><span class="chip">연속 ${streakDays()}일</span></span></header><main class="wrap">${body}</main>`;
+  document.getElementById('themeBtn').onclick = toggleTheme;
+}
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) { /* 저장 불가여도 현재 화면은 바뀜 */ }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#0E121A' : '#F4F6FB');
+  const b = document.getElementById('themeBtn'); if (b) b.textContent = dark ? '밝게' : '어둡게';
 }
 function certChips() {
   if (!S.certs.length) return '';
@@ -245,13 +253,14 @@ function viewSolve() {
   <button class="btn pri" id="next">${R.i + 1 >= R.qs.length ? '결과 보기' : '다음 문제'}</button>` : '';
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
+  <div class="xs mute" style="text-align:center">키보드: 1~4 보기 선택 · Enter 또는 → 다음 문제 · ← 이전 문제</div>
   <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
   <div class="col" style="gap:10px">${opts}</div>${extra}
   <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
     const r = R.results.find((y) => y.q.id === x.id) || LA.get(x.id);
     const lt = LA.get(x.id), mk = lt && lt.self_rating === 'known' ? '★' : lt && lt.self_rating === 'hard' ? '!' : lt && lt.self_rating === 'unsure' ? '?' : '';
     return `<button class="qn${k === R.i ? ' cur' : ''}${r ? (r.correct ? ' ok' : ' bad') : ''}" data-jump="${k}" aria-label="${k + 1}번 문제${x.image_path ? ' (이미지)' : ''}">${k + 1}${x.image_path ? '<i>▣</i>' : ''}${mk ? `<b class="mk">${mk}</b>` : ''}</button>`;
-  }).join('')}</div><label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="skipKnown" ${R.skipKnown !== false ? 'checked' : ''}> 외웠어요로 표시한 문제는 다음 문제에서 건너뛰기</label><div class="xs" style="color:var(--mute)">▣ 이미지 · 초록 맞힘 · 빨강 틀림 · 흰색 안 푼 문제 · ★ 외웠어요 · ? 애매해요 · ! 어려워요</div></div>
+  }).join('')}</div><label class="small chk"><input type="checkbox" id="skipKnown" ${R.skipKnown !== false ? 'checked' : ''}> 외웠어요로 표시한 문제는 다음 문제에서 건너뛰기</label><div class="xs" style="color:var(--mute)">▣ 이미지 · 초록 맞힘 · 빨강 틀림 · 흰색 안 푼 문제 · ★ 외웠어요 · ? 애매해요 · ! 어려워요</div></div>
   ${a ? noteHtml(q.station_id) : ''}
   <div><button class="btn sm" id="delq" style="color:var(--bad)">이 문제 삭제</button></div></div></main>`;
   if (q.image_path) loadImage(q.image_path);
@@ -471,6 +480,29 @@ function viewSettings() {
   };
   document.getElementById('out').onclick = () => sb.auth.signOut();
 }
+
+// ---------- 키보드 ----------
+document.addEventListener('keydown', (e) => {
+  if (!S.run || (location.hash || '').split('?')[0] !== '#/solve') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, tag = t && t.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && t.type !== 'checkbox')) return;
+  const R = S.run, q = R.qs[R.i]; if (!q) return;
+  if (/^[1-4]$/.test(e.key)) {
+    const n = Number(e.key);
+    if (!R.answered && n <= q.options.length) { e.preventDefault(); answer(n); }
+    return;
+  }
+  if (e.key === 'Enter' || e.key === ' ') { if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT') return; }
+  if (e.key === 'Enter' || e.key === 'ArrowRight') {
+    const nx = document.getElementById('next');
+    const go = R.answered && nx ? nx : document.querySelector(`[data-jump="${R.i + 1}"]`);
+    if (go) { e.preventDefault(); go.click(); }
+  } else if (e.key === 'ArrowLeft') {
+    const go = document.querySelector(`[data-jump="${R.i - 1}"]`);
+    if (go) { e.preventDefault(); go.click(); }
+  }
+});
 
 // ---------- 라우터 ----------
 function route() {
