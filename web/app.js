@@ -36,7 +36,7 @@ async function loadAll() {
   const [certs, lines, stations, questions, attempts, st] = await Promise.all([
     fetchAll('certifications', '*', 'id'), fetchAll('lines', '*', 'id'), fetchAll('stations', '*', 'id'),
     fetchAll('questions', 'id,station_id,answer,difficulty,review_status', 'id'),
-    fetchAll('attempts', 'id,question_id,correct,self_rating,created_at', 'id'),
+    fetchAll('attempts', 'id,question_id,correct,self_rating,created_at,next_review_at', 'id'),
     sb.from('user_settings').select('*').maybeSingle()
   ]);
   S.certs = certs.filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
@@ -59,6 +59,13 @@ function stationStat(st) {
 }
 function latestAttempts() {
   const m = new Map(); for (const a of S.attempts) m.set(a.question_id, a); return m;
+}
+function dueQuestionIds() {
+  const stIds = new Set(S.stations.filter((s) => curLines().some((l) => l.id === s.line_id)).map((s) => s.id));
+  const qs = new Map(S.questions.filter((q) => stIds.has(q.station_id)).map((q) => [q.id, q]));
+  const now = Date.now(), out = [];
+  for (const [qid, at] of latestAttempts()) if (qs.has(qid) && at.next_review_at && new Date(at.next_review_at).getTime() <= now) out.push(qid);
+  return out;
 }
 function streakDays() {
   const days = new Set(S.attempts.map((a) => localDay(a.created_at)));
@@ -145,7 +152,7 @@ function viewHome() {
     tq += lq; ts += ls; td += done; tst += sts.length;
     return `<section class="card line-card" style="--lc:${lineColor(li)}"><div class="line-head"><span class="badge">${li + 1}</span><h3 style="flex:1">${li + 1}과목 · ${esc(l.name)}</h3><span class="mute small">${done} / ${sts.length}역 통과</span></div><div class="bar"><i style="width:${lq ? Math.round(ls / lq * 100) : 0}%"></i></div><div class="stations">${cells}</div></section>`;
   }).join('');
-  const goal = S.settings.daily_goal || 10, today = todayCount(), lv = level();
+  const goal = S.settings.daily_goal || 10, today = todayCount(), lv = level(), due = dueQuestionIds();
   const week = ['월', '화', '수', '목', '금', '토', '일'];
   const now = new Date(), dow = (now.getDay() + 6) % 7;
   const days = new Set(S.attempts.map((a) => localDay(a.created_at)));
@@ -154,8 +161,10 @@ function viewHome() {
   <div class="row"><div class="card col" style="flex:2 1 520px"><div class="xs" style="color:var(--blue2);font-weight:700">${esc(cert.full_name || cert.name)}</div><h1>${esc(cert.name)} 공부하기</h1>
   <div class="row" style="gap:36px"><div><div class="xs mute">통과한 역</div><b style="font-size:28px">${td} / ${tst}</b></div><div><div class="xs mute">푼 문제</div><b style="font-size:28px">${ts} / ${tq}</b></div><div><div class="xs mute">시험까지</div><b style="font-size:28px">${esc(dday(cert))}</b></div><div><div class="xs mute">레벨</div><b style="font-size:28px">Lv.${lv.lv}</b></div></div></div>
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
+  <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>오늘의 복습</h3><div class="mute small">${due.length ? `틀렸거나 헷갈린다고 표시한 문제 중 복습할 때가 된 문제가 ${due.length}개 있어요.` : '지금 복습할 문제가 없어요. 문제를 풀고 "어려워요·애매해요"를 누르면 여기에 쌓여요.'}</div></div><button class="btn pri" id="dueGo" ${due.length ? '' : 'disabled'}>복습 시작 (${due.length})</button></div>
   <div class="col" style="gap:16px">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
   bindCertChips();
+  const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
   document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => {
     const id = Number(b.dataset.st), st = stationStat(S.stations.find((x) => x.id === id));
     if (!st.total) { toast('이 역에는 아직 문제가 없어요. 문제를 등록해 보세요.'); location.hash = '#/register?station=' + id; return; }
@@ -241,7 +250,7 @@ async function answer(picked) {
   R.results = R.results.filter((y) => y.q.id !== q.id); R.results.push({ q, picked, correct });
   viewSolve();
   const next = correct ? null : new Date(Date.now() + DAY).toISOString();
-  const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), next_review_at: next }).select('id,question_id,correct,self_rating,created_at').single();
+  const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), next_review_at: next }).select('id,question_id,correct,self_rating,created_at,next_review_at').single();
   if (error) { toast('풀이 기록을 저장하지 못했어요: ' + error.message); return; }
   R.attemptId = data.id; S.attempts.push(data);
 }
@@ -250,6 +259,7 @@ async function rate(r, btn) {
   const days = { hard: 1, unsure: 3, known: 14 }[r];
   const { error } = await sb.from('attempts').update({ self_rating: r, next_review_at: new Date(Date.now() + days * DAY).toISOString() }).eq('id', R.attemptId);
   if (error) { toast(error.message); return; }
+  const la = S.attempts.find((x) => x.id === R.attemptId); if (la) { la.self_rating = r; la.next_review_at = new Date(Date.now() + days * DAY).toISOString(); }
   document.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('on', b === btn));
 }
 
