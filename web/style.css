@@ -58,4 +58,10 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .err{color:var(--bad);font-size:14px}.okc{color:var(--ok)}
 .login{max-width:380px;margin:12vh auto;padding:0 20px;display:flex;flex-direction:column;gap:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1E2533;color:#fff;border:1px solid #1E2533;border-radius:12px;padding:12px 18px;font-size:14px;z-index:9}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}.top nav a{padding:8px 10px}h1{font-size:24px}}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}h1{font-size:24px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 12px 8px;min-height:0}
+.top .brand{grid-column:1;grid-row:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .chip{grid-column:2;grid-row:1;padding:5px 10px;font-size:12px;white-space:nowrap}
+.top nav{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;gap:2px;overflow-x:auto}
+.top nav a{flex:1 0 auto;justify-content:center;padding:8px 10px;font-size:13px;white-space:nowrap}
+.wrap{padding:16px 12px 80px}.card{padding:16px}}
