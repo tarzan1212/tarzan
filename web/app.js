@@ -78,7 +78,8 @@ const curLines = () => S.lines.filter((l) => l.certification_id === S.certId);
 
 // ---------- 공통 화면 조각 ----------
 function shell(active, body) {
-  const nav = [['#/', 'DAP 공부하기'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
+  const cur = S.certs && S.certs.find((c) => c.id === S.certId);
+  const nav = [['#/', (cur ? cur.name : 'DAP') + ' 공부하기'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
     .map(([h, t]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${t}</a>`).join('');
   $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="chip">연속 ${streakDays()}일</span></header><main class="wrap">${body}</main>`;
 }

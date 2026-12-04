@@ -1,5 +1,6 @@
 :root{--bg:#F4F6FB;--card:#FFFFFF;--card2:#EEF1F8;--line:#E1E6F0;--line2:#C9D0DF;--text:#151A24;--mute:#5A6478;--blue:#2F5BE0;--blue2:#2F5BE0;--ok:#0B8A5C;--bad:#D32F3C;--input:#FFFFFF;--sub:#3B4457;--lc:#2F5BE0}
 *{box-sizing:border-box}
+html{overflow-y:scroll;scrollbar-gutter:stable}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans KR',system-ui,sans-serif}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font-family:inherit;font-size:15px}
