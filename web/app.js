@@ -170,8 +170,10 @@ function viewLogin(msg) {
 }
 
 // ---------- 홈 / 노선도 ----------
-async function seedCert(seed) {
-  const c = unwrap(await sb.from('certifications').insert({ name: seed.name, full_name: seed.full_name, sort_order: S.certs.length }).select().single());
+async function seedCert(seed, existing) {
+  let c = existing;
+  if (c) { if (!c.full_name) unwrap(await sb.from('certifications').update({ full_name: seed.full_name }).eq('id', c.id)); }
+  else c = unwrap(await sb.from('certifications').insert({ name: seed.name, full_name: seed.full_name, sort_order: S.certs.length }).select().single());
   const ls = unwrap(await sb.from('lines').insert(seed.lines.map((l, i) => ({ certification_id: c.id, name: l.name, sort_order: i }))).select());
   const sts = [];
   ls.sort((a, b) => a.sort_order - b.sort_order).forEach((l, i) => seed.lines[i].stations.forEach(([n, d], k) => sts.push({ line_id: l.id, name: n, difficulty: d, sort_order: k })));
@@ -243,8 +245,10 @@ function viewHome() {
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
   <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>오늘의 복습</h3><div class="mute small">${due.length ? `틀렸거나 헷갈린다고 표시한 문제 중 복습할 때가 된 문제가 ${due.length}개 있어요.` : '지금 복습할 문제가 없어요. 문제를 풀고 "어려워요·애매해요"를 누르면 여기에 쌓여요.'}</div></div><button class="btn pri" id="dueGo" ${due.length ? '' : 'disabled'}>복습 시작 (${due.length})</button></div>
   ${contHtml}
-  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div>${resourcesHtml(cert, lines)}</div>`);
+  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : (/CPPG/i.test(cert.name) && isMine(cert) ? '<div class="card col" style="align-items:center;text-align:center;padding:36px 24px"><h3>CPPG 과목이 아직 없어요</h3><p class="mute small">기본 4과목 13역과 역별 샘플 문제 1개씩을 이 자격증에 채워 넣어요.</p><button class="btn pri" id="fillCppg">CPPG 기본 과목·샘플 문제 채우기</button></div>' : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>')}</div>${resourcesHtml(cert, lines)}</div>`);
   bindCertChips();
+  const fc = document.getElementById('fillCppg');
+  if (fc) fc.onclick = async () => { fc.disabled = true; try { await seedCert(CPPG_SEED, cert); toast('CPPG 과목과 샘플 문제를 채웠어요.'); } catch (x) { toast(x.message); fc.disabled = false; } };
   const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
   const cg = document.getElementById('contGo'); if (cg) cg.onclick = () => startRun(contId);
   const rg = document.getElementById('recGo'); if (rg) rg.onclick = () => startRun(rec.s.id);
