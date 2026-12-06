@@ -184,8 +184,10 @@ function resourcesHtml(cert, lines) {
   const r = resourcesFor(cert, lines);
   const a = (href, text, cls) => `<a class="rlink ${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
   const rows = (items) => items.map((i) => `<div class="rrow"><span class="rlabel">${esc(i.label)}</span>${a(i.yt, '유튜브', 'yt')}${a(i.blog, '블로그', 'bl')}</div>`).join('');
-  return `<section class="card col" id="resources"><div><h3>${esc(cert.name)} 추천 영상 · 블로그</h3><div class="mute small">'${esc(r.base)}' 검색 결과로 이동해요. 새 탭에서 열립니다.</div></div>
-  <div class="rgrid"><div class="col" style="gap:8px"><div class="xs mute">자격증 전체</div>${rows(r.topics)}</div>${r.subjects.length ? `<div class="col" style="gap:8px"><div class="xs mute">과목별</div>${rows(r.subjects)}</div>` : ''}</div></section>`;
+  const picks = (items, cls, tag) => items.map((i) => `<a class="rpick" href="${i.url}" target="_blank" rel="noopener noreferrer"><span class="rtag ${cls}">${tag}</span><span class="rtitle">${esc(i.title)}</span>${i.line ? `<span class="xs mute">${esc(i.line)}</span>` : ''}</a>`).join('');
+  const curated = r.videos.length || r.blogs.length ? `<div class="col" style="gap:8px">${picks(r.videos, 'yt', '영상')}${picks(r.blogs, 'bl', '글')}</div>` : '';
+  const more = `<details class="rmore"><summary>${curated ? '더 찾아보기 (검색 링크)' : '검색으로 찾아보기'}</summary><div class="rgrid" style="margin-top:12px"><div class="col" style="gap:8px"><div class="xs mute">자격증 전체</div>${rows(r.topics)}</div>${r.subjects.length ? `<div class="col" style="gap:8px"><div class="xs mute">과목별</div>${rows(r.subjects)}</div>` : ''}</div></details>`;
+  return `<section class="card col" id="resources"><div><h3>${esc(cert.name)} 추천 영상 · 글</h3><div class="mute small">${curated ? '직접 확인한 영상과 글이에요. 새 탭에서 열립니다.' : `'${esc(r.base)}' 검색 결과로 이동해요. 새 탭에서 열립니다.`}</div></div>${curated}${more}</section>`;
 }
 
 function viewHome() {
