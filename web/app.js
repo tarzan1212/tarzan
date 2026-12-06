@@ -4,6 +4,7 @@ import { DAP_SEED } from './seed.js';
 import { parseCSV, mapRows } from './csv.js';
 import { diagramUrl } from './diagrams.js';
 import { LESSONS } from './lessons.js';
+import { resourcesFor } from './resources.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
@@ -179,6 +180,14 @@ async function seedDAP() {
 const LINE_COLORS = ['#2F5BE0', '#0B8A4F', '#C45F00', '#7C3FD0', '#0A7E94', '#D13438', '#5B6477'];
 const lineColor = (i) => LINE_COLORS[i % LINE_COLORS.length];
 
+function resourcesHtml(cert, lines) {
+  const r = resourcesFor(cert, lines);
+  const a = (href, text, cls) => `<a class="rlink ${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+  const rows = (items) => items.map((i) => `<div class="rrow"><span class="rlabel">${esc(i.label)}</span>${a(i.yt, '유튜브', 'yt')}${a(i.blog, '블로그', 'bl')}</div>`).join('');
+  return `<section class="card col" id="resources"><div><h3>${esc(cert.name)} 추천 영상 · 블로그</h3><div class="mute small">'${esc(r.base)}' 검색 결과로 이동해요. 새 탭에서 열립니다.</div></div>
+  <div class="rgrid"><div class="col" style="gap:8px"><div class="xs mute">자격증 전체</div>${rows(r.topics)}</div>${r.subjects.length ? `<div class="col" style="gap:8px"><div class="xs mute">과목별</div>${rows(r.subjects)}</div>` : ''}</div></section>`;
+}
+
 function viewHome() {
   const cert = S.certs.find((c) => c.id === S.certId);
   if (!cert) {
@@ -222,7 +231,7 @@ function viewHome() {
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
   <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>오늘의 복습</h3><div class="mute small">${due.length ? `틀렸거나 헷갈린다고 표시한 문제 중 복습할 때가 된 문제가 ${due.length}개 있어요.` : '지금 복습할 문제가 없어요. 문제를 풀고 "어려워요·애매해요"를 누르면 여기에 쌓여요.'}</div></div><button class="btn pri" id="dueGo" ${due.length ? '' : 'disabled'}>복습 시작 (${due.length})</button></div>
   ${contHtml}
-  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
+  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div>${resourcesHtml(cert, lines)}</div>`);
   bindCertChips();
   const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
   const cg = document.getElementById('contGo'); if (cg) cg.onclick = () => startRun(contId);
