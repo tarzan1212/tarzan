@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { DAP_SEED } from './seed.js';
+import { CPPG_SEED } from './seed-cppg.js';
 import { parseCSV, mapRows } from './csv.js';
 import { diagramUrl } from './diagrams.js';
 import { LESSONS } from './lessons.js';
@@ -142,9 +143,11 @@ function toggleTheme() {
 function certChips() {
   if (!S.certs.length) return '';
   return `<div class="pills" role="group" aria-label="자격증 선택">${S.certs.map((c) =>
-    `<button class="pill ${c.id === S.certId ? 'on' : ''}" data-cert="${c.id}" aria-pressed="${c.id === S.certId}">${esc(c.name)}${isMine(c) ? '' : ' <span class="xs" style="color:var(--mute)">공유받음</span>'} <span style="color:var(--blue2)">${esc(dday(c))}</span></button>`).join('')}</div>`;
+    `<button class="pill ${c.id === S.certId ? 'on' : ''}" data-cert="${c.id}" aria-pressed="${c.id === S.certId}">${esc(c.name)}${isMine(c) ? '' : ' <span class="xs" style="color:var(--mute)">공유받음</span>'} <span style="color:var(--blue2)">${esc(dday(c))}</span></button>`).join('')}${S.certs.some((c) => /CPPG/i.test(c.name)) ? '' : '<button class="pill" id="addCppg">+ CPPG 추가</button>'}</div>`;
 }
 function bindCertChips() {
+  const ac = document.getElementById('addCppg');
+  if (ac) ac.onclick = async () => { ac.disabled = true; try { await seedCert(CPPG_SEED); toast('CPPG 과목과 샘플 문제를 만들었어요.'); } catch (x) { toast(x.message); ac.disabled = false; } };
   document.querySelectorAll('[data-cert]').forEach((b) => b.onclick = () => { S.certId = Number(b.dataset.cert); localStorage.setItem('certId', S.certId); S.selStation = null; route(); });
 }
 function optionsSelect(sel) {
@@ -167,15 +170,22 @@ function viewLogin(msg) {
 }
 
 // ---------- 홈 / 노선도 ----------
-async function seedDAP() {
-  const c = unwrap(await sb.from('certifications').insert({ name: DAP_SEED.name, full_name: DAP_SEED.full_name }).select().single());
-  const ls = unwrap(await sb.from('lines').insert(DAP_SEED.lines.map((l, i) => ({ certification_id: c.id, name: l.name, sort_order: i }))).select());
+async function seedCert(seed) {
+  const c = unwrap(await sb.from('certifications').insert({ name: seed.name, full_name: seed.full_name, sort_order: S.certs.length }).select().single());
+  const ls = unwrap(await sb.from('lines').insert(seed.lines.map((l, i) => ({ certification_id: c.id, name: l.name, sort_order: i }))).select());
   const sts = [];
-  ls.sort((a, b) => a.sort_order - b.sort_order).forEach((l, i) => DAP_SEED.lines[i].stations.forEach(([n, d], k) => sts.push({ line_id: l.id, name: n, difficulty: d, sort_order: k })));
-  unwrap(await sb.from('stations').insert(sts));
+  ls.sort((a, b) => a.sort_order - b.sort_order).forEach((l, i) => seed.lines[i].stations.forEach(([n, d], k) => sts.push({ line_id: l.id, name: n, difficulty: d, sort_order: k })));
+  const rows = unwrap(await sb.from('stations').insert(sts).select());
+  const sample = [];
+  ls.forEach((l, i) => seed.lines[i].stations.forEach(([n, d, q]) => {
+    const st = rows.find((r) => r.line_id === l.id && r.name === n);
+    if (q && st) sample.push({ station_id: st.id, qtype: 'choice', body: q.body, options: q.options, answer: q.answer, explanation: q.explanation || null, difficulty: d, source: 'manual', review_status: 'reviewed' });
+  }));
+  if (sample.length) unwrap(await sb.from('questions').insert(sample));
   localStorage.setItem('certId', c.id);
   await loadAll(); route();
 }
+const seedDAP = () => seedCert(DAP_SEED);
 
 const LINE_COLORS = ['#2F5BE0', '#0B8A4F', '#C45F00', '#7C3FD0', '#0A7E94', '#D13438', '#5B6477'];
 const lineColor = (i) => LINE_COLORS[i % LINE_COLORS.length];
