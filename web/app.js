@@ -222,19 +222,40 @@ function viewHome() {
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
   <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>오늘의 복습</h3><div class="mute small">${due.length ? `틀렸거나 헷갈린다고 표시한 문제 중 복습할 때가 된 문제가 ${due.length}개 있어요.` : '지금 복습할 문제가 없어요. 문제를 풀고 "어려워요·애매해요"를 누르면 여기에 쌓여요.'}</div></div><button class="btn pri" id="dueGo" ${due.length ? '' : 'disabled'}>복습 시작 (${due.length})</button></div>
   ${contHtml}
-  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
+  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div><aside class="stp" id="stp" aria-live="polite"></aside>`);
   bindCertChips();
   const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
   const cg = document.getElementById('contGo'); if (cg) cg.onclick = () => startRun(contId);
   const rg = document.getElementById('recGo'); if (rg) rg.onclick = () => startRun(rec.s.id);
   const rd = document.getElementById('recDue'); if (rd) rd.onclick = () => startRun(null, due);
   if (location.hash.startsWith('#/map')) { const m = document.getElementById('mapTop'); if (m) m.scrollIntoView({ block: 'start' }); }
-  document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => {
-    const id = Number(b.dataset.st), st = stationStat(S.stations.find((x) => x.id === id));
-    if (!st.total) { toast('이 역에는 아직 문제가 없어요. 문제를 등록해 보세요.'); location.hash = '#/register?station=' + id; return; }
-    startRun(id);
-  });
+  document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => openPanel(Number(b.dataset.st)));
 }
+
+// 역 상세 패널: PC는 오른쪽, 모바일은 아래에서 올라와요
+function openPanel(id) {
+  const st = S.stations.find((x) => x.id === id); if (!st) return;
+  const lines = curLines(), li = lines.findIndex((l) => l.id === st.line_id), line = lines[li];
+  const order = lines.flatMap((l) => S.stations.filter((x) => x.line_id === l.id));
+  const next = order[order.findIndex((x) => x.id === id) + 1];
+  const stat = stationStat(st), pct = stat.total ? Math.round(stat.solved / stat.total * 100) : 0;
+  const d = Math.max(1, Math.min(5, st.difficulty || 3));
+  const msg = !stat.total ? '아직 등록된 문제가 없어요.' : stat.status === 'done' ? '모든 문제를 풀었어요. 틀린 문제를 복습해 보세요.' : stat.status === 'now' ? `${stat.total - stat.solved}문제만 더 풀면 이 역을 통과해요.` : '아직 시작하지 않은 역이에요. 학습 요약을 먼저 읽어 봐도 좋아요.';
+  document.querySelectorAll('.st.sel').forEach((b) => b.classList.remove('sel'));
+  const btn = document.querySelector(`[data-st="${id}"]`); if (btn) btn.classList.add('sel');
+  let el = document.getElementById('stp'); if (!el) return;
+  el.className = 'stp open'; el.style.setProperty('--lc', lineColor(Math.max(0, li)));
+  el.innerHTML = `<div class="stp-h"><div style="flex:1"><div class="xs mute">${li + 1}과목 · ${esc(line ? line.name : '')}</div><h3 style="margin-top:2px">${esc(st.name)}</h3></div><button class="btn sm" id="stpX" aria-label="닫기">×</button></div>
+  <div class="stp-b"><div style="display:flex"><span class="small mute" style="flex:1">푼 문제</span><b class="small">${stat.solved} / ${stat.total}</b></div><div class="bar"><i style="width:${pct}%"></i></div>
+  <div style="display:flex"><span class="small mute" style="flex:1">난이도</span><b class="small" aria-label="난이도 ${d} / 5" style="color:var(--lc);letter-spacing:2px">${'★'.repeat(d)}<span style="color:var(--line2)">${'★'.repeat(5 - d)}</span></b></div>
+  <div class="small" style="line-height:1.6;color:var(--sub)">${msg}</div>
+  ${next ? `<button class="stp-next" id="stpN"><span class="xs mute">다음 역</span><b class="small">${esc(next.name)} ›</b></button>` : ''}</div>
+  <div class="stp-f"><button class="btn pri" id="stpGo" ${stat.total ? '' : 'disabled'}>이 역 문제 풀기${stat.total ? ` (${stat.total})` : ''}</button><div class="row" style="gap:8px;flex-wrap:nowrap"><a class="btn" style="flex:1" href="#/learn?station=${id}">학습</a>${isMine(st) ? `<a class="btn" style="flex:1" href="#/register?station=${id}">문제 등록</a>` : ''}</div></div>`;
+  document.getElementById('stpX').onclick = closePanel;
+  document.getElementById('stpGo').onclick = () => startRun(id);
+  const n = document.getElementById('stpN'); if (n) n.onclick = () => { openPanel(next.id); const b = document.querySelector(`[data-st="${next.id}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' }); };
+}
+function closePanel() { const el = document.getElementById('stp'); if (el) { el.className = 'stp'; el.innerHTML = ''; } document.querySelectorAll('.st.sel').forEach((b) => b.classList.remove('sel')); }
 
 // ---------- 학습 ----------
 function lessonHtml(src) {
@@ -282,7 +303,7 @@ async function startRun(stationId, ids) {
     let qs;
     if (ids) qs = unwrap(await sb.from('questions').select('*').in('id', ids));
     else qs = unwrap(await sb.from('questions').select('*').eq('station_id', stationId));
-    qs = qs.filter((q) => q.qtype === 'choice' && Array.isArray(q.options));
+    qs = qs.filter((q) => (q.qtype === 'choice' && Array.isArray(q.options)) || (q.qtype === 'short' && q.answer_text));
     if (!qs.length) { toast('풀 수 있는 문제가 없어요.'); return; }
     const la = latestAttempts();
     // 틀렸던 문제와 안 푼 문제를 먼저
@@ -335,7 +356,8 @@ function viewSolve() {
   if (R.i >= R.qs.length) { location.hash = '#/result'; return; }
   const q = R.qs[R.i], a = R.answered, LA = latestAttempts();
   const prev = LA.get(q.id);
-  const opts = q.options.map((t, k) => {
+  const isShort = q.qtype === 'short';
+  const opts = isShort ? '' : q.options.map((t, k) => {
     let cls = '', mark = '';
     if (a) { if (k + 1 === q.answer) { cls = 'ok'; mark = '정답'; } else if (k + 1 === a.picked) { cls = 'bad'; mark = '내 선택'; } }
     return `<button class="opt ${cls}" data-pick="${k + 1}" ${a ? 'disabled' : ''}><span class="n">${k + 1}</span><span style="flex:1">${esc(t)}</span><b class="xs" style="color:${cls === 'ok' ? 'var(--ok)' : 'var(--bad)'}">${mark}</b></button>`;
@@ -346,9 +368,9 @@ function viewSolve() {
   <button class="btn pri" id="next">${R.i + 1 >= R.qs.length ? '결과 보기' : '다음 문제'}</button>` : '';
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
-  <div class="xs mute" style="text-align:center">키보드: 1~4 보기 선택 · Enter 또는 → 다음 문제 · ← 이전 문제</div>
+  <div class="xs mute" style="text-align:center">${isShort ? '정답을 입력하고 Enter · 푼 뒤에는 Enter 또는 → 다음 문제' : '키보드: 1~4 보기 선택 · Enter 또는 → 다음 문제 · ← 이전 문제'}</div>
   <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
-  <div class="col" style="gap:10px">${opts}</div>${extra}
+  ${isShort ? shortHtml(q, a) : `<div class="col" style="gap:10px">${opts}</div>`}${extra}
   <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
     const r = R.results.find((y) => y.q.id === x.id) || LA.get(x.id);
     const lt = LA.get(x.id), mk = lt && lt.self_rating === 'known' ? '★' : lt && lt.self_rating === 'hard' ? '!' : lt && lt.self_rating === 'unsure' ? '?' : '';
@@ -371,16 +393,25 @@ function viewSolve() {
   };
   document.querySelectorAll('[data-jump]').forEach((b) => b.onclick = () => { R.i = Number(b.dataset.jump); R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => answer(Number(b.dataset.pick)));
+  const sf = document.getElementById('sf'); if (sf) { sf.onsubmit = (e) => { e.preventDefault(); const v = document.getElementById('sa').value.trim(); if (!v) return; answer(null, v); }; document.getElementById('sa').focus(); }
   document.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => rate(b.dataset.rate, b));
   const sk = document.getElementById('skipKnown'); if (sk) sk.onchange = () => { R.skipKnown = sk.checked; };
   const nx = document.getElementById('next'); if (nx) nx.onclick = () => { R.i++; if (R.skipKnown !== false) { const L = latestAttempts(); while (R.i < R.qs.length && L.has(R.qs[R.i].id) && L.get(R.qs[R.i].id).self_rating === 'known' && L.get(R.qs[R.i].id).correct) R.i++; } R.answered = null; R.attemptId = null; R.t0 = Date.now(); viewSolve(); };
 }
 
-async function answer(picked) {
+// 단답형: 공백·대소문자를 무시하고, 정답에 | 로 구분한 여러 표현 중 하나와 같으면 정답
+const normAns = (t) => String(t || '').toLowerCase().replace(/[\s.,·\-_()'"]/g, '');
+const shortOk = (q, t) => String(q.answer_text || '').split('|').some((x) => normAns(x) && normAns(x) === normAns(t));
+function shortHtml(q, a) {
+  if (!a) return `<form id="sf" class="card col" style="gap:10px"><label class="small" for="sa" style="font-weight:700">정답을 입력하세요</label><input id="sa" autocomplete="off" placeholder="단답형 정답" style="font-size:17px"><button class="btn pri" type="submit">정답 확인</button></form>`;
+  const ok = a.correct;
+  return `<div class="card col" style="gap:8px"><div class="xs mute">내 답</div><div style="color:${ok ? 'var(--ok)' : 'var(--bad)'};font-weight:700">${esc(a.text)}</div>${ok ? '' : `<div class="xs mute">정답</div><div style="color:var(--ok);font-weight:700">${esc(String(q.answer_text).split('|').join(' / '))}</div>`}</div>`;
+}
+async function answer(picked, text) {
   const R = S.run, q = R.qs[R.i];
   if (R.answered) return;
-  const correct = picked === q.answer;
-  R.answered = { picked, correct };
+  const correct = q.qtype === 'short' ? shortOk(q, text) : picked === q.answer;
+  R.answered = { picked, correct, text };
   R.results = R.results.filter((y) => y.q.id !== q.id); R.results.push({ q, picked, correct });
   viewSolve();
   const next = new Date(Date.now() + (correct ? 3 : 1) * DAY).toISOString();
@@ -470,18 +501,23 @@ function viewRegister() {
   const lines = curLines();
   const firstLine = pre ? pre.line_id : (lines[0] && lines[0].id);
   const certOpt = S.certs.map((c) => `<option value="${c.id}" ${c.id === S.certId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-  shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>문제 등록</h1>
+  shell('#/register', `<div class="col" style="max-width:1040px;gap:16px"><h1>문제 등록</h1>
   <div class="pills"><a class="pill on" href="#/register">직접 등록</a><a class="pill" href="#/csv">CSV 가져오기</a></div>
-  ${!S.certs.length ? '<div class="card mute">먼저 홈에서 과목을 만들어 주세요.</div>' : `<form class="card col" id="rf" style="gap:16px">
+  ${!S.certs.length ? '<div class="card mute">먼저 홈에서 과목을 만들어 주세요.</div>' : `<div class="reg-grid"><form class="card col" id="rf" style="gap:16px">
+  <div class="pills" role="radiogroup" aria-label="문제 유형"><label class="pill on" id="tyC"><input type="radio" name="qt" value="choice" checked style="display:none"> 객관식</label><label class="pill" id="tyS"><input type="radio" name="qt" value="short" style="display:none"> 단답형</label></div>
   <div class="grid2"><div class="field"><label for="rc">자격증</label><select id="rc">${certOpt}</select></div><div class="field"><label for="rl">과목</label><select id="rl"></select></div></div>
   <div class="field"><label for="rs">역</label><select id="rs"></select></div>
   <div class="field"><label for="rb">문제 본문</label><textarea id="rb" rows="3" required></textarea></div>
-  <fieldset style="border:0;padding:0;margin:0" class="col"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
+  <fieldset style="border:0;padding:0;margin:0" class="col" id="chBox"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
   ${[1, 2, 3, 4].map((n) => `<div style="display:flex;gap:10px;align-items:center"><input type="radio" name="ans" value="${n}" id="a${n}" ${n === 1 ? 'checked' : ''} style="width:24px;height:24px;flex:none" aria-label="${n}번이 정답"><input id="o${n}" required aria-label="보기 ${n}" placeholder="보기 ${n}"></div>`).join('')}</fieldset>
+  <div class="field" id="shBox" hidden><label for="rat">정답 (단답형)</label><input id="rat" autocomplete="off" placeholder="예: 제3정규형 | 3NF"><span class="xs mute" style="margin-top:6px">같은 뜻의 답이 여러 개면 | 로 나눠 적어요. 공백과 대소문자는 구분하지 않아요.</span></div>
   <div class="field"><label for="rimg">이미지 (선택, 5MB 이하 PNG·JPG·WEBP)</label><input type="file" id="rimg" accept="image/png,image/jpeg,image/webp,image/gif"></div>
   <div class="field"><label for="re">해설</label><textarea id="re" rows="2"></textarea></div>
+  <div class="field"><label for="rtg">태그 (쉼표로 구분, 선택)</label><input id="rtg" autocomplete="off" placeholder="예: 정규화, 함수적 종속"></div>
   <div class="grid2"><div class="field"><label for="rd">난이도</label><select id="rd">${[1, 2, 3, 4, 5].map((d) => `<option ${d === 3 ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:44px"><input type="checkbox" id="ri" style="width:22px;height:22px"> 중요 문제로 표시</label></div></div>
-  <div class="err" id="re2"></div><div><button class="btn pri" type="submit">저장</button></div></form>`}</div>`);
+  <div class="err" id="re2"></div><div class="pills"><button class="btn pri" type="submit" data-mode="save">저장</button><button class="btn" type="submit" data-mode="next">저장하고 다음 문제 등록</button></div></form>
+  <aside class="col" style="gap:16px"><div class="card col" style="gap:10px"><div class="xs mute" style="font-weight:700">미리보기</div><div id="pvBox"></div></div>
+  <div class="card col" style="gap:8px"><div class="xs mute" style="font-weight:700">최근 등록한 문제</div><div id="recentBox" class="small mute">불러오는 중…</div></div></aside></div>`}</div>`);
   if (!S.certs.length) return;
   const fillLines = () => {
     const cid = Number(document.getElementById('rc').value);
@@ -497,6 +533,36 @@ function viewRegister() {
   };
   document.getElementById('rc').onchange = fillLines; document.getElementById('rl').onchange = fillStations; fillLines();
   void firstLine;
+  // 유형 전환 · 미리보기 · 최근 목록
+  const qtype = () => document.querySelector('input[name=qt]:checked').value;
+  const applyType = () => {
+    const sh = qtype() === 'short';
+    document.getElementById('chBox').hidden = sh; document.getElementById('shBox').hidden = !sh;
+    [1, 2, 3, 4].forEach((n) => { document.getElementById('o' + n).required = !sh; });
+    document.getElementById('rat').required = sh;
+    document.getElementById('tyC').classList.toggle('on', !sh); document.getElementById('tyS').classList.toggle('on', sh);
+    preview();
+  };
+  const preview = () => {
+    const v = (id) => document.getElementById(id).value.trim(), sh = qtype() === 'short', ans = Number((document.querySelector('input[name=ans]:checked') || {}).value);
+    const tags = v('rtg').split(',').map((t) => t.trim()).filter(Boolean);
+    document.getElementById('pvBox').innerHTML = `<div class="xs" style="color:var(--blue2);font-weight:700">${sh ? '단답형' : '객관식'}${document.getElementById('ri').checked ? ' · ★ 중요' : ''} · 난이도 ${v('rd')}</div><div class="q" style="font-size:16px">${v('rb') ? esc(v('rb')) : '<span class="mute">문제 본문이 여기에 보여요.</span>'}</div>` +
+      (sh ? `<div class="small" style="color:var(--ok);font-weight:700">정답: ${v('rat') ? esc(v('rat').split('|').map((x) => x.trim()).join(' / ')) : '—'}</div>` :
+        [1, 2, 3, 4].map((n) => `<div class="small" style="display:flex;gap:8px;padding:6px 10px;border-radius:10px;border:1px solid ${n === ans ? 'var(--ok)' : 'var(--line)'};background:${n === ans ? 'var(--okbg)' : 'transparent'}"><b>${n}</b><span style="flex:1">${v('o' + n) ? esc(v('o' + n)) : '<span class="mute">보기 ' + n + '</span>'}</span></div>`).join('')) +
+      (tags.length ? `<div class="pills" style="gap:6px">${tags.map((t) => `<span class="chip" style="padding:3px 10px;font-size:12px">#${esc(t)}</span>`).join('')}</div>` : '');
+  };
+  const recent = async () => {
+    const box = document.getElementById('recentBox'); if (!box) return;
+    const { data, error } = await sb.from('questions').select('id,station_id,qtype,body,important').order('id', { ascending: false }).limit(6);
+    if (error) { box.textContent = '목록을 불러오지 못했어요.'; return; }
+    const mine = (data || []).filter((q) => isMine(S.stations.find((x) => x.id === q.station_id)));
+    box.innerHTML = mine.length ? mine.map((q) => `<div style="padding:8px 0;border-top:1px solid var(--line);line-height:1.5"><div class="xs mute">${esc(stationLabel(q.station_id))} · ${q.qtype === 'short' ? '단답형' : '객관식'}${q.important ? ' · ★' : ''}</div><div style="color:var(--text)">${esc(q.body.length > 60 ? q.body.slice(0, 60) + '…' : q.body)}</div></div>`).join('') : '아직 등록한 문제가 없어요.';
+  };
+  document.querySelectorAll('input[name=qt]').forEach((r) => r.onchange = applyType);
+  document.getElementById('rf').addEventListener('input', preview); document.getElementById('rf').addEventListener('change', preview);
+  applyType(); recent();
+  let mode = 'save';
+  document.querySelectorAll('#rf [data-mode]').forEach((b) => b.onclick = () => { mode = b.dataset.mode; });
   document.getElementById('rf').onsubmit = async (e) => {
     e.preventDefault();
     const sid = Number(document.getElementById('rs').value);
@@ -510,11 +576,17 @@ function viewRegister() {
       const up = await sb.storage.from('question-images').upload(imagePath, file, { contentType: file.type });
       if (up.error) { document.getElementById('re2').textContent = '이미지 업로드 실패: ' + up.error.message; return; }
     }
-    const row = { image_path: imagePath, station_id: sid, qtype: 'choice', body: document.getElementById('rb').value.trim(), options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value), explanation: document.getElementById('re').value.trim() || null, difficulty: Number(document.getElementById('rd').value), important: document.getElementById('ri').checked, source: 'manual', review_status: 'reviewed' };
+    const sh = qtype() === 'short', tags = document.getElementById('rtg').value.split(',').map((t) => t.trim()).filter(Boolean);
+    const base = sh ? { qtype: 'short', options: null, answer: null, answer_text: document.getElementById('rat').value.split('|').map((x) => x.trim()).filter(Boolean).join('|') } : { qtype: 'choice', options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value) };
+    if (sh && !base.answer_text) { document.getElementById('re2').textContent = '정답을 입력해 주세요.'; return; }
+    const row = { ...base, tags, image_path: imagePath, station_id: sid, body: document.getElementById('rb').value.trim(), explanation: document.getElementById('re').value.trim() || null, difficulty: Number(document.getElementById('rd').value), important: document.getElementById('ri').checked, source: 'manual', review_status: 'reviewed' };
     const { data, error } = await sb.from('questions').insert(row).select('id,station_id,answer,difficulty,review_status').single();
     if (error) { document.getElementById('re2').textContent = error.message; return; }
-    S.questions.push(data); toast('문제를 저장했어요.');
-    ['rb', 're', 'o1', 'o2', 'o3', 'o4', 'rimg'].forEach((id) => { document.getElementById(id).value = ''; });
+    S.questions.push(data); document.getElementById('re2').textContent = '';
+    ['rb', 're', 'o1', 'o2', 'o3', 'o4', 'rimg', 'rat', 'rtg'].forEach((id) => { document.getElementById(id).value = ''; });
+    document.getElementById('ri').checked = false; preview(); recent();
+    if (mode === 'next') { toast('저장했어요. 다음 문제를 입력하세요.'); document.getElementById('rb').focus(); }
+    else { toast('문제를 저장했어요.'); location.hash = '#/map'; }
   };
 }
 
@@ -644,7 +716,7 @@ document.addEventListener('keydown', (e) => {
   const R = S.run, q = R.qs[R.i]; if (!q) return;
   if (/^[1-4]$/.test(e.key)) {
     const n = Number(e.key);
-    if (!R.answered && n <= q.options.length) { e.preventDefault(); answer(n); }
+    if (!R.answered && q.qtype !== 'short' && Array.isArray(q.options) && n <= q.options.length) { e.preventDefault(); answer(n); }
     return;
   }
   if (e.key === 'Enter' || e.key === ' ') { if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT') return; }
