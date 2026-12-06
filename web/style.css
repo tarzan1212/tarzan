@@ -111,3 +111,10 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 label.pill{display:inline-flex;align-items:center}
 @media(max-width:900px){.reg-grid{grid-template-columns:1fr}.reg-grid aside{position:static}}
 [hidden]{display:none!important}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.rrow{display:flex;align-items:center;gap:8px}
+.rlabel{flex:1;font-size:14px}
+.rlink{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);font-size:13px;font-weight:600;text-decoration:none;color:var(--text);background:var(--card)}
+.rlink.yt{color:#c4302b}
+.rlink.bl{color:#03a94d}
+.rlink:hover{background:var(--card2)}
