@@ -1,3 +1,18 @@
+import { Q1 } from './cppg-q1.js';
+import { Q2 } from './cppg-q2.js';
+import { Q3 } from './cppg-q3.js';
+import { Q4 } from './cppg-q4.js';
+
+const EXTRA = { ...Q1, ...Q2, ...Q3, ...Q4 };
+// 정답 위치를 1~4번에 고르게 분산(문항 순서 + 역 오프셋 기준, 항상 같은 결과)
+function build(name, off) {
+  return (EXTRA[name] || []).map(([body, correct, wrong, explanation], i) => {
+    const pos = (i + off) % 4, options = [...wrong];
+    options.splice(pos, 0, correct);
+    return { body, options, answer: pos + 1, explanation };
+  });
+}
+
 // CPPG(개인정보관리사) 기본 노선. 역: [이름, 난이도, 샘플 문제]. answer는 1~4번 보기 번호.
 // 과목 구분은 출제 영역(보안정책 수립 / 기업·기관과 개인정보보호 / 취급자 관리 / 관련 법규)을 기준으로 한 초안이며, 한국CPO포럼 최신 출제기준과 대조해 다듬어야 합니다.
 export const CPPG_SEED = {
@@ -27,3 +42,5 @@ export const CPPG_SEED = {
     ] }
   ]
 };
+
+CPPG_SEED.lines.forEach((l, li) => l.stations.forEach((st, si) => { st[2] = [st[2], ...build(st[0], li * 3 + si)]; }));
