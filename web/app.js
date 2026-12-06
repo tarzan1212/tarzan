@@ -37,7 +37,7 @@ async function loadAll() {
   const [certs, lines, stations, questions, attempts, st, notes] = await Promise.all([
     fetchAll('certifications', '*', 'id'), fetchAll('lines', '*', 'id'), fetchAll('stations', '*', 'id'),
     fetchAll('questions', 'id,station_id,answer,difficulty,review_status', 'id'),
-    fetchAll('attempts', 'id,question_id,correct,self_rating,created_at,next_review_at', 'id'),
+    fetchAll('attempts', 'id,question_id,correct,self_rating,seconds,created_at,next_review_at', 'id'),
     sb.from('user_settings').select('*').maybeSingle(),
     fetchAll('station_notes', '*', 'id').catch(() => [])
   ]);
@@ -84,6 +84,40 @@ function dday(cert) {
 }
 const level = () => { const xp = S.attempts.length * 5 + S.attempts.filter((a) => a.correct).length * 10; return { xp, lv: Math.floor(xp / 200) + 1, into: xp % 200 }; };
 const curLines = () => S.lines.filter((l) => l.certification_id === S.certId);
+const LV_XP = 200;
+function bestStreak() {
+  const days = [...new Set(S.attempts.map((a) => localDay(a.created_at)))].sort();
+  let best = 0, run = 0, prev = null;
+  for (const d of days) { const t = new Date(d + 'T00:00:00').getTime(); run = prev !== null && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1; prev = t; best = Math.max(best, run); }
+  return best;
+}
+// 학습 시간: 연속된 풀이 사이 간격을 더하되 한 번에 5분까지만 인정
+function studyMinutes(list = S.attempts) {
+  const ts = list.map((a) => new Date(a.created_at).getTime()).sort((a, b) => a - b);
+  let ms = 0; for (let i = 1; i < ts.length; i++) ms += Math.min(ts[i] - ts[i - 1], 5 * 60000);
+  return Math.round(ms / 60000) + (ts.length ? 1 : 0);
+}
+const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`);
+const userName = () => { const e = (S.session && S.session.user.email) || ''; return e.startsWith('tarzansik') ? '타잔' : e.split('@')[0]; };
+function stationLabel(id) {
+  const st = S.stations.find((x) => x.id === id); if (!st) return '';
+  const lines = S.lines.filter((l) => l.certification_id === (S.lines.find((l) => l.id === st.line_id) || {}).certification_id);
+  const li = lines.findIndex((l) => l.id === st.line_id);
+  return `${li + 1}과목 · ${st.name}`;
+}
+function badgeList() {
+  const solvedQ = new Set(S.attempts.map((a) => a.question_id)).size, best = bestStreak();
+  const allSt = S.stations.filter((s) => S.questions.some((q) => q.station_id === s.id));
+  const doneSt = new Set(allSt.filter((s) => stationStat(s).status === 'done').map((s) => s.id));
+  const lineDone = S.lines.some((l) => { const ss = allSt.filter((s) => s.line_id === l.id); return ss.length && ss.every((s) => doneSt.has(s.id)); });
+  let perfect = false; try { perfect = localStorage.getItem('perfectRun') === '1'; } catch (e) { /* 저장소 없음 */ }
+  const d7 = S.certs.some((c) => c.exam_date && S.attempts.some((a) => { const diff = (new Date(c.exam_date + 'T00:00:00') - new Date(localDay(a.created_at) + 'T00:00:00')) / DAY; return diff >= 0 && diff <= 7; }));
+  return [
+    ['첫', '첫 걸음', '첫 문제 풀기', S.attempts.length > 0], ['3', '3일 연속', '3일 연속 학습', best >= 3], ['7', '7일 연속', '7일 연속 학습', best >= 7],
+    ['역', '첫 역 통과', '역 하나 다 풀기', doneSt.size > 0], ['30', '30일 연속', '30일 연속 학습', best >= 30], ['선', '과목 완주', '한 과목 역 전부 통과', lineDone],
+    ['백', '100문제', '서로 다른 100문제 풀기', solvedQ >= 100], ['만', '만점', '5문제 이상 세트 만점', perfect], ['D', '시험 D-7', '시험 일주일 전 복습', d7],
+  ].map(([mark, title, desc, on]) => ({ mark, title, desc, on }));
+}
 const isMine = (row) => !!row && !!S.session && row.user_id === S.session.user.id;
 const curCert = () => S.certs.find((c) => c.id === S.certId);
 const readOnlyNote = (what) => `<div class="card col" style="align-items:center;text-align:center;padding:40px 24px"><h2>공유받은 자격증이에요</h2><p class="mute small">${what}은(는) 소유자만 할 수 있어요. 위에서 내 자격증을 고르거나 설정에서 새 자격증을 추가하세요.</p><div class="pills"><a class="btn" href="#/">공부하러 가기</a></div></div>`;
@@ -93,7 +127,8 @@ function shell(active, body) {
   const cur = S.certs && S.certs.find((c) => c.id === S.certId);
   const nav = [['#/', (cur ? cur.name : 'DAP') + ' 공부하기'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록'], ['#/settings', '설정']]
     .map(([h, t]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${t}</a>`).join('');
-  $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="tools"><button class="chip" id="themeBtn" type="button" aria-label="화면 밝기 전환">${document.documentElement.dataset.theme === 'dark' ? '밝게' : '어둡게'}</button><span class="chip">연속 ${streakDays()}일</span></span></header><main class="wrap">${body}</main>`;
+  $app.innerHTML = `<header class="top"><a class="brand" href="#/">타잔의 자격증 문제은행</a><nav aria-label="메뉴">${nav}</nav><span class="tools"><button class="chip" id="themeBtn" type="button" aria-label="화면 밝기 전환">${document.documentElement.dataset.theme === 'dark' ? '밝게' : '어둡게'}</button><span class="chip">연속 ${streakDays()}일</span><a class="chip m-only" href="#/settings" aria-label="설정">설정</a></span></header><main class="wrap">${body}</main>
+  <nav class="tabbar" aria-label="하단 메뉴">${[['#/', '홈'], ['#/map', '노선도'], ['#/wrong', '오답노트'], ['#/stats', '통계'], ['#/register', '문제 등록']].map(([h, t]) => `<a href="${h}" class="${(active === h || (h === '#/stats' && active === '#/badges')) ? 'on' : ''}"><i></i>${t}</a>`).join('')}</nav>`;
   document.getElementById('themeBtn').onclick = toggleTheme;
 }
 function toggleTheme() {
@@ -170,14 +205,30 @@ function viewHome() {
   const now = new Date(), dow = (now.getDay() + 6) % 7;
   const days = new Set(S.attempts.map((a) => localDay(a.created_at)));
   const dots = week.map((w, i) => { const d = new Date(now.getTime() + (i - dow) * DAY); return `<span class="dot ${days.has(localDay(d)) ? 'on' : ''} ${i === dow && !days.has(localDay(d)) ? 'today' : ''}">${w}</span>`; }).join('');
-  shell('#/', `<div class="col" style="gap:20px">${certChips()}
+  // 이어서 풀기: 이 자격증에서 가장 최근에 푼 역
+  const certSt = new Set(lines.flatMap((l) => S.stations.filter((s) => s.line_id === l.id).map((s) => s.id)));
+  const qSt = new Map(S.questions.map((q) => [q.id, q.station_id]));
+  let contId = null; for (let i = S.attempts.length - 1; i >= 0; i--) { const sid = qSt.get(S.attempts[i].question_id); if (certSt.has(sid)) { contId = sid; break; } }
+  const contSt = contId && S.stations.find((x) => x.id === contId), cs = contSt && stationStat(contSt);
+  // 추천: 진행 중인 역 중 남은 문제가 가장 적은 역
+  const recs = [...certSt].map((id) => S.stations.find((x) => x.id === id)).filter(Boolean).map((s) => ({ s, t: stationStat(s) })).filter((x) => x.t.status === 'now').sort((a, b) => (a.t.total - a.t.solved) - (b.t.total - b.t.solved));
+  const rec = recs[0];
+  const contHtml = `<div class="row">
+  <div class="card col" style="flex:1 1 300px;gap:10px"><div class="xs mute">이어서 풀기</div>${contSt ? `<b>${esc(stationLabel(contSt.id))}</b><div class="bar"><i style="width:${cs.total ? Math.round(cs.solved / cs.total * 100) : 0}%"></i></div><div style="display:flex;align-items:center;gap:10px"><span class="small mute" style="flex:1">${cs.solved} / ${cs.total}문제 · ${cs.total ? Math.round(cs.solved / cs.total * 100) : 0}% 진행</span><button class="btn pri sm" id="contGo">이어서</button></div>` : '<div class="small mute">아직 푼 문제가 없어요. 아래 노선도에서 첫 역을 골라 보세요.</div>'}</div>
+  <div class="card col" style="flex:1 1 300px;gap:10px"><div class="xs" style="color:var(--blue2);font-weight:700">오늘의 추천 복습</div>${rec ? `<div class="small" style="line-height:1.6">${esc(stationLabel(rec.s.id))} 역이 ${rec.t.solved * 2 >= rec.t.total ? '절반을 넘었어요' : '진행 중이에요'}. ${rec.t.total - rec.t.solved}문제만 더 풀면 다 풀어요.</div><div><button class="btn sm" id="recGo">이 역 풀기</button></div>` : (due.length ? `<div class="small" style="line-height:1.6">복습할 때가 된 문제가 ${due.length}개 있어요.</div><div><button class="btn sm" id="recDue">복습 시작</button></div>` : '<div class="small mute">진행 중인 역이 없어요. 새 역을 시작해 보세요.</div>')}</div></div>`;
+  shell(location.hash.startsWith('#/map') ? '#/map' : '#/', `<div class="col" style="gap:20px"><div class="m-only hello"><b>안녕하세요${userName() ? `, ${esc(userName())}님` : ''}</b><span class="mute small">오늘도 이어가 볼까요?</span></div>${certChips()}
   <div class="row"><div class="card col" style="flex:2 1 520px"><div class="xs" style="color:var(--blue2);font-weight:700">${esc(cert.full_name || cert.name)}</div><h1>${esc(cert.name)} 공부하기</h1>
   <div class="row" style="gap:36px"><div><div class="xs mute">통과한 역</div><b style="font-size:28px">${td} / ${tst}</b></div><div><div class="xs mute">푼 문제</div><b style="font-size:28px">${ts} / ${tq}</b></div><div><div class="xs mute">시험까지</div><b style="font-size:28px">${esc(dday(cert))}</b></div><div><div class="xs mute">레벨</div><b style="font-size:28px">Lv.${lv.lv}</b></div></div></div>
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
   <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>오늘의 복습</h3><div class="mute small">${due.length ? `틀렸거나 헷갈린다고 표시한 문제 중 복습할 때가 된 문제가 ${due.length}개 있어요.` : '지금 복습할 문제가 없어요. 문제를 풀고 "어려워요·애매해요"를 누르면 여기에 쌓여요.'}</div></div><button class="btn pri" id="dueGo" ${due.length ? '' : 'disabled'}>복습 시작 (${due.length})</button></div>
-  <div class="col" style="gap:16px">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
+  ${contHtml}
+  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
   bindCertChips();
   const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
+  const cg = document.getElementById('contGo'); if (cg) cg.onclick = () => startRun(contId);
+  const rg = document.getElementById('recGo'); if (rg) rg.onclick = () => startRun(rec.s.id);
+  const rd = document.getElementById('recDue'); if (rd) rd.onclick = () => startRun(null, due);
+  if (location.hash.startsWith('#/map')) { const m = document.getElementById('mapTop'); if (m) m.scrollIntoView({ block: 'start' }); }
   document.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => {
     const id = Number(b.dataset.st), st = stationStat(S.stations.find((x) => x.id === id));
     if (!st.total) { toast('이 역에는 아직 문제가 없어요. 문제를 등록해 보세요.'); location.hash = '#/register?station=' + id; return; }
@@ -333,7 +384,7 @@ async function answer(picked) {
   R.results = R.results.filter((y) => y.q.id !== q.id); R.results.push({ q, picked, correct });
   viewSolve();
   const next = new Date(Date.now() + (correct ? 3 : 1) * DAY).toISOString();
-  const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), self_rating: 'unsure', next_review_at: next }).select('id,question_id,correct,self_rating,created_at,next_review_at').single();
+  const { data, error } = await sb.from('attempts').insert({ question_id: q.id, picked, correct, seconds: Math.round((Date.now() - R.t0) / 1000), self_rating: 'unsure', next_review_at: next }).select('id,question_id,correct,self_rating,seconds,created_at,next_review_at').single();
   if (error) { toast('풀이 기록을 저장하지 못했어요: ' + error.message); return; }
   R.attemptId = data.id; S.attempts.push(data);
 }
@@ -348,10 +399,27 @@ async function rate(r, btn) {
 
 function viewResult() {
   const R = S.run; if (!R) { location.hash = '#/'; return; }
+  if (!R.tEnd) R.tEnd = Date.now();
   const n = R.results.length, ok = R.results.filter((x) => x.correct).length, wrong = R.results.filter((x) => !x.correct);
-  shell('#/', `<div class="col" style="max-width:720px;margin:0 auto;gap:16px"><div class="card col"><div class="xs mute">정답률</div><div style="font-size:52px;font-weight:700">${n ? Math.round(ok / n * 100) : 0}%</div><div class="bar"><i style="width:${n ? Math.round(ok / n * 100) : 0}%"></i></div><div class="small" style="color:var(--blue2)">${n}문제 중 ${ok}문제 정답 · +${n * 5 + ok * 10} XP</div></div>
-  <h3>틀린 문제 (${wrong.length})</h3>${wrong.map((x) => `<div class="card small">${esc(x.q.body)}</div>`).join('') || '<div class="card mute small">틀린 문제가 없어요!</div>'}
-  <div class="pills"><button class="btn pri" id="again" ${wrong.length ? '' : 'disabled'}>오답만 다시 풀기 (${wrong.length})</button><a class="btn" href="#/" id="back">공부하기로</a></div></div>`);
+  const pct = n ? Math.round(ok / n * 100) : 0, xp = n * 5 + ok * 10;
+  if (n >= 5 && ok === n) { try { localStorage.setItem('perfectRun', '1'); } catch (e) { /* 저장소 없음 */ } }
+  const sec = Math.round((R.tEnd - R.t0) / 1000), dur = sec >= 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`;
+  const ids = new Set(R.results.map((x) => x.q.id));
+  const hard = S.attempts.filter((a) => ids.has(a.question_id) && a.self_rating === 'hard' && new Date(a.created_at).getTime() >= R.t0).length;
+  const today = localDay(new Date()), yday = localDay(new Date(Date.now() - DAY));
+  const okT = S.attempts.filter((a) => a.correct && localDay(a.created_at) === today).length, okY = S.attempts.filter((a) => a.correct && localDay(a.created_at) === yday).length;
+  const diff = okT - okY, sk = streakDays();
+  const cheer = `${okY ? (diff > 0 ? `어제보다 ${diff}문제 더 맞혔어요.` : (diff === 0 ? '어제와 같은 만큼 맞혔어요.' : `오늘 ${okT}문제를 맞혔어요.`)) : `오늘 ${okT}문제를 맞혔어요.`} ${sk >= 2 ? `연속 학습 ${sk}일째, 이 페이스 좋아요!` : '내일도 이어서 풀면 연속 기록이 시작돼요.'}`;
+  const where = R.stationId ? stationLabel(R.stationId) : '복습 세트';
+  shell('#/', `<div class="col" style="max-width:720px;margin:0 auto;gap:16px"><h2>학습 결과</h2>
+  <div class="card col" style="gap:10px"><div style="display:flex"><span class="xs mute" style="flex:1">정답률</span><b class="small" style="color:var(--blue2)">+${xp} XP</b></div>
+  <div style="display:flex;align-items:baseline;gap:12px"><span style="font-size:52px;font-weight:700;line-height:1">${pct}%</span><span class="mute">${ok} / ${n} 문제 정답</span></div>
+  <div class="bar"><i style="width:${pct}%"></i></div><div class="xs mute">${esc(where)} · 소요 ${dur}</div></div>
+  <div class="card small" style="background:var(--pillon);border-color:transparent;line-height:1.6">${esc(cheer)}</div>
+  <div class="row" style="gap:10px;flex-wrap:nowrap"><div class="stat"><b class="okc">${ok}</b><span class="xs mute">정답</span></div><div class="stat"><b style="color:var(--bad)">${wrong.length}</b><span class="xs mute">오답</span></div><div class="stat"><b>${hard}</b><span class="xs mute">어려워요 표시</span></div></div>
+  <div style="display:flex;align-items:center"><h3 style="flex:1">틀린 문제</h3><span class="xs mute">총 ${wrong.length}문제</span></div>
+  ${wrong.map((x) => `<div class="card small" style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px"><b style="color:var(--bad);flex:none">Q${R.qs.findIndex((q) => q.id === x.q.id) + 1}</b><span style="line-height:1.55">${esc(x.q.body)}</span></div>`).join('') || '<div class="card mute small">틀린 문제가 없어요!</div>'}
+  <div class="pills"><button class="btn pri" id="again" ${wrong.length ? '' : 'disabled'}>오답만 다시 풀기 (${wrong.length})</button><a class="btn" href="#/map" id="back">노선도로</a></div></div>`);
   document.getElementById('again').onclick = () => startRun(null, wrong.map((x) => x.q.id));
   document.getElementById('back').onclick = () => { S.run = null; };
 }
@@ -367,16 +435,29 @@ function viewWrong() {
 // ---------- 통계 ----------
 function viewStats() {
   const n = S.attempts.length, ok = S.attempts.filter((a) => a.correct).length, lv = level();
+  const solvedQ = new Set(S.attempts.map((a) => a.question_id)).size;
   const days = []; for (let i = 6; i >= 0; i--) days.push(new Date(Date.now() - i * DAY));
   const cnt = days.map((d) => S.attempts.filter((a) => localDay(a.created_at) === localDay(d)).length), mx = Math.max(1, ...cnt);
   const la = latestAttempts(), byStation = new Map();
   for (const q of S.questions) { if (!la.has(q.id)) continue; const o = byStation.get(q.station_id) || { n: 0, ok: 0 }; o.n++; if (la.get(q.id).correct) o.ok++; byStation.set(q.station_id, o); }
-  const weak = [...byStation.entries()].filter(([, o]) => o.n >= 1).map(([id, o]) => ({ s: S.stations.find((x) => x.id === id), r: Math.round(o.ok / o.n * 100) })).filter((x) => x.s).sort((a, b) => a.r - b.r).slice(0, 5);
-  const dn = ['일', '월', '화', '수', '목', '금', '토'];
+  const weak = [...byStation.entries()].filter(([, o]) => o.n >= 1).map(([id, o]) => ({ s: S.stations.find((x) => x.id === id), r: Math.round(o.ok / o.n * 100), id })).filter((x) => x.s).sort((a, b) => a.r - b.r).slice(0, 3);
+  const dn = ['일', '월', '화', '수', '목', '금', '토'], got = badgeList().filter((b) => b.on).length;
   shell('#/stats', `<div class="col" style="gap:16px"><h1>학습 통계</h1>
-  <div class="row"><div class="stat"><b>${n ? Math.round(ok / n * 100) : 0}%</b><span class="xs mute">정답률</span></div><div class="stat"><b>${n}</b><span class="xs mute">푼 횟수</span></div><div class="stat"><b>Lv.${lv.lv}</b><span class="xs mute">${lv.into} / 200 XP</span></div><div class="stat"><b>${streakDays()}일</b><span class="xs mute">연속 학습</span></div></div>
+  <div class="row" style="gap:10px"><div class="stat"><b>${n ? Math.round(ok / n * 100) : 0}%</b><span class="xs mute">정답률</span></div><div class="stat"><b>${solvedQ}</b><span class="xs mute">푼 문제</span></div><div class="stat"><b>${fmtMin(studyMinutes())}</b><span class="xs mute">학습 시간</span></div></div>
   <div class="card col"><h3>최근 7일 푼 문제</h3><div class="bars">${cnt.map((c) => `<div><span class="xs mute">${c}</span><i style="height:${Math.round(c / mx * 80)}px"></i></div>`).join('')}</div><div class="row" style="gap:10px;flex-wrap:nowrap">${days.map((d) => `<span class="xs mute" style="flex:1;text-align:center">${dn[d.getDay()]}</span>`).join('')}</div></div>
-  <div class="card col"><h3>약한 역 TOP 5</h3>${weak.map((w) => `<div style="display:flex;gap:10px;align-items:center"><span style="flex:1">${esc(w.s.name)}</span><span class="bar" style="width:120px"><i style="width:${w.r}%"></i></span><b class="small" style="width:44px;text-align:right;color:var(--blue2)">${w.r}%</b></div>`).join('') || '<div class="mute small">아직 풀이 기록이 없어요.</div>'}</div></div>`);
+  <div class="card col"><h3>약한 역 TOP 3</h3>${weak.map((w) => `<button class="weak" data-weak="${w.id}"><span style="flex:1;text-align:left">${esc(stationLabel(w.id))}</span><span class="bar" style="width:120px"><i style="width:${w.r}%;background:${w.r < 50 ? 'var(--bad)' : 'var(--blue)'}"></i></span><b class="small" style="width:44px;text-align:right;color:${w.r < 50 ? 'var(--bad)' : 'var(--blue2)'}">${w.r}%</b></button>`).join('') || '<div class="mute small">아직 풀이 기록이 없어요.</div>'}</div>
+  <a class="card" href="#/badges" style="display:flex;align-items:center;gap:12px"><span style="flex:1"><b>레벨 · 성취 배지</b><span class="xs mute" style="display:block;margin-top:4px">배지 ${got} / 9 획득 · 연속 ${streakDays()}일</span></span><b style="color:var(--blue2)">Lv.${lv.lv} ›</b></a></div>`);
+  document.querySelectorAll('[data-weak]').forEach((b) => b.onclick = () => startRun(Number(b.dataset.weak)));
+}
+
+// ---------- 레벨 · 배지 ----------
+function viewBadges() {
+  const lv = level(), bs = badgeList(), got = bs.filter((b) => b.on).length;
+  shell('#/badges', `<div class="col" style="gap:16px;max-width:720px"><div class="row" style="align-items:center;gap:8px"><a class="btn sm" href="#/stats">← 통계</a><h1 style="flex:1">레벨 · 성취</h1></div>
+  <div class="card col" style="gap:10px"><div style="display:flex;align-items:flex-end"><div style="flex:1"><div class="xs mute">현재 레벨</div><div style="font-size:34px;font-weight:700">Lv.${lv.lv}</div></div><b class="small" style="color:var(--blue2)">${lv.into} / ${LV_XP} XP</b></div>
+  <div class="bar"><i style="width:${Math.round(lv.into / LV_XP * 100)}%"></i></div><div class="xs mute">${LV_XP - lv.into} XP만 더 모으면 Lv.${lv.lv + 1}이 돼요. 한 문제 풀면 5 XP, 맞히면 10 XP를 더 받아요.</div></div>
+  <div style="display:flex;align-items:center"><h3 style="flex:1">배지</h3><span class="xs mute">획득 ${got} / ${bs.length}</span></div>
+  <div class="badges">${bs.map((b) => `<div class="badge2 ${b.on ? 'on' : ''}"><span class="bm">${esc(b.mark)}</span><b>${esc(b.title)}</b><span class="xs mute">${esc(b.desc)}</span></div>`).join('')}</div></div>`);
 }
 
 // ---------- 문제 등록 ----------
@@ -582,7 +663,7 @@ function route() {
   if (!S.session) return viewLogin();
   const h = (location.hash || '#/').split('?')[0];
   if (h !== '#/solve' && h !== '#/result') { /* 풀이 중이 아니면 유지 */ }
-  const map = { '#/': viewHome, '#/solve': viewSolve, '#/result': viewResult, '#/wrong': viewWrong, '#/stats': viewStats, '#/register': viewRegister, '#/csv': viewCsv, '#/settings': viewSettings, '#/learn': viewLearn };
+  const map = { '#/': viewHome, '#/solve': viewSolve, '#/result': viewResult, '#/wrong': viewWrong, '#/stats': viewStats, '#/register': viewRegister, '#/csv': viewCsv, '#/settings': viewSettings, '#/learn': viewLearn, '#/map': viewHome, '#/badges': viewBadges };
   try { (map[h] || viewHome)(); } catch (e) { $app.innerHTML = `<div class="wrap"><div class="card err">화면을 그리는 중 오류가 났어요: ${esc(e.message)}</div></div>`; }
 }
 window.addEventListener('hashchange', route);
