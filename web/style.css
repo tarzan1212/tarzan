@@ -87,3 +87,22 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .lesson h1{margin:0 0 4px}.lesson h3{margin:18px 0 6px;padding-left:10px;border-left:4px solid var(--lc,var(--blue))}
 .lesson p{margin:4px 0;line-height:1.75;color:var(--sub)}.lesson ul{margin:4px 0;padding-left:20px;line-height:1.8;color:var(--sub)}.lesson li b,.lesson p b{color:var(--text)}
 .lesson .tip{margin:10px 0;padding:10px 14px;border-radius:10px;background:var(--pillon);color:var(--text);line-height:1.7;font-size:14px}
+
+.m-only{display:none}
+.hello{flex-direction:column;gap:2px}.hello b{font-size:20px}
+.tabbar{display:none}
+.weak{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;color:var(--text);padding:6px 0;cursor:pointer;font-size:14px;min-height:44px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.badge2{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mute)}
+.badge2 .bm{width:40px;height:40px;border-radius:50%;background:var(--card2);color:var(--mute);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.badge2.on{border-color:var(--line2);color:var(--text)}.badge2.on .bm{background:var(--blue);color:#fff}
+.badge2 .xs{line-height:1.4}
+@media(max-width:720px){
+.m-only{display:flex}a.chip.m-only{display:inline-flex}
+.top nav{display:none}
+.tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mute);min-height:44px;justify-content:center}
+.tabbar a i{width:6px;height:6px;border-radius:50%;background:var(--line2)}
+.tabbar a.on{color:var(--text);font-weight:700}.tabbar a.on i{background:var(--blue2)}
+.wrap{padding-bottom:110px}.toast{bottom:84px}
+}
