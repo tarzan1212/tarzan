@@ -1,5 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { sb } from './db.js';
 import { DAP_SEED } from './seed.js';
 import { CPPG_SEED } from './seed-cppg.js';
 import { parseCSV, mapRows } from './csv.js';
@@ -7,7 +6,6 @@ import { diagramUrl } from './diagrams.js';
 import { LESSONS } from './lessons.js';
 import { resourcesFor } from './resources.js';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const unwrap = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -352,16 +350,10 @@ async function startRun(stationId, ids) {
   } catch (e) { toast(e.message); }
 }
 
-const imgCache = new Map();
 async function loadImage(path) {
   const el = document.getElementById('qimg'); if (!el) return;
   if (path.startsWith('svg:')) { const u = diagramUrl(path.slice(4)); if (u) { el.src = u; el.style.display = 'block'; } return; }
-  let url = imgCache.get(path);
-  if (!url) {
-    const { data } = await sb.storage.from('question-images').createSignedUrl(path, 3600);
-    url = data && data.signedUrl; if (url) imgCache.set(path, url);
-  }
-  if (url) { el.src = url; el.style.display = 'block'; }
+  if (path.startsWith('data:')) { el.src = path; el.style.display = 'block'; }
 }
 
 function noteHtml(stId) {
@@ -520,6 +512,18 @@ function viewBadges() {
 }
 
 // ---------- 문제 등록 ----------
+// 무료 요금제에는 파일 저장소가 없어서, 이미지를 줄여 문제 문서 안에 직접 저장합니다.
+async function imageToDataUrl(file) {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('이미지를 읽지 못했어요.'); });
+  for (const [maxW, q] of [[1000, 0.8], [800, 0.7], [600, 0.6]]) {
+    const k = Math.min(1, maxW / bmp.width), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', q);
+    if (url.length < 700000) return url;
+  }
+  throw new Error('이미지가 너무 커요. 더 작은 이미지를 써 주세요.');
+}
 function viewRegister() {
   { const pc = new URLSearchParams((location.hash.split('?')[1] || '')); const ps = S.stations.find((x) => x.id === Number(pc.get('station'))); if (ps) { const pl = S.lines.find((x) => x.id === ps.line_id); if (pl) S.certId = pl.certification_id; } }
   if (curCert() && !isMine(curCert())) { shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>문제 등록</h1>${certChips()}${readOnlyNote('문제 등록')}</div>`); bindCertChips(); return; }
@@ -538,7 +542,7 @@ function viewRegister() {
   <div class="field"><label for="rb">문제 본문</label><textarea id="rb" rows="3" required></textarea></div>
   <fieldset style="border:0;padding:0;margin:0" class="col" id="chBox"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
   ${[1, 2, 3, 4].map((n) => `<div style="display:flex;gap:10px;align-items:center"><input type="radio" name="ans" value="${n}" id="a${n}" ${n === 1 ? 'checked' : ''} style="width:24px;height:24px;flex:none" aria-label="${n}번이 정답"><input id="o${n}" required aria-label="보기 ${n}" placeholder="보기 ${n}"></div>`).join('')}</fieldset>
-  <div class="field"><label for="rimg">이미지 (선택, 5MB 이하 PNG·JPG·WEBP)</label><input type="file" id="rimg" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+  <div class="field"><label for="rimg">이미지 (선택, 자동으로 줄여서 저장해요)</label><input type="file" id="rimg" accept="image/png,image/jpeg,image/webp,image/gif"></div>
   <div class="field"><label for="re">해설</label><textarea id="re" rows="2"></textarea></div>
   <div class="field"><label for="rtg">태그 (쉼표로 구분, 선택)</label><input id="rtg" autocomplete="off" placeholder="예: 정규화, 함수적 종속"></div>
   <div class="grid2"><div class="field"><label for="rd">난이도</label><select id="rd">${[1, 2, 3, 4, 5].map((d) => `<option ${d === 3 ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:44px"><input type="checkbox" id="ri" style="width:22px;height:22px"> 중요 문제로 표시</label></div></div>
@@ -571,7 +575,9 @@ function viewRegister() {
   };
   const recent = async () => {
     const box = document.getElementById('recentBox'); if (!box) return;
-    const { data, error } = await sb.from('questions').select('id,station_id,qtype,body,important').order('id', { ascending: false }).limit(6);
+    const ids = S.questions.map((q) => q.id).sort((a, b) => b - a).slice(0, 6);
+    const { data, error } = ids.length ? await sb.from('questions').select('id,station_id,qtype,body,important').in('id', ids) : { data: [] };
+    if (data) data.sort((a, b) => b.id - a.id);
     if (error) { box.textContent = '목록을 불러오지 못했어요.'; return; }
     const mine = (data || []).filter((q) => isMine(S.stations.find((x) => x.id === q.station_id)));
     box.innerHTML = mine.length ? mine.map((q) => `<div style="padding:8px 0;border-top:1px solid var(--line);line-height:1.5"><div class="xs mute">${esc(stationLabel(q.station_id))} · 객관식${q.important ? ' · ★' : ''}</div><div style="color:var(--text)">${esc(q.body.length > 60 ? q.body.slice(0, 60) + '…' : q.body)}</div></div>`).join('') : '아직 등록한 문제가 없어요.';
@@ -587,11 +593,7 @@ function viewRegister() {
     let imagePath = null;
     const file = document.getElementById('rimg').files[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) { document.getElementById('re2').textContent = '이미지는 5MB 이하만 올릴 수 있어요.'; return; }
-      const uid = S.session.user.id, ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
-      imagePath = `${uid}/${crypto.randomUUID()}.${ext}`;
-      const up = await sb.storage.from('question-images').upload(imagePath, file, { contentType: file.type });
-      if (up.error) { document.getElementById('re2').textContent = '이미지 업로드 실패: ' + up.error.message; return; }
+      try { imagePath = await imageToDataUrl(file); } catch (x) { document.getElementById('re2').textContent = x.message; return; }
     }
     const tags = document.getElementById('rtg').value.split(',').map((t) => t.trim()).filter(Boolean);
     const base = { qtype: 'choice', options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value) };
@@ -677,7 +679,7 @@ async function toggleSharePanel(cid) {
     };
     box.querySelectorAll('[data-unshare]').forEach((x) => x.onclick = async () => {
       if (!confirm('이 계정의 공유를 해제할까요? 그 계정에 쌓인 풀이 기록은 남지만 문제는 더 이상 보이지 않아요.')) return;
-      const { error: er } = await sb.from('cert_shares').delete().eq('cert_id', cid).eq('user_id', x.dataset.unshare);
+      const { error: er } = await sb.rpc('unshare_cert', { p_cert_id: cid, p_user_id: x.dataset.unshare });
       if (er) return toast(er.message); toast('해제했어요.'); draw();
     });
   };
