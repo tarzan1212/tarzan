@@ -8,7 +8,6 @@
 - `config.js`: Firebase 웹 앱 설정값 (공개되어도 되는 값, 데이터는 보안 규칙으로 보호)
 - `seed.js`, `seed-cppg.js`: 기본 노선·샘플 문제, `csv.js`: CSV 해석
 - `../docs/firebase/firestore.rules`: Firestore 보안 규칙
-- `../tools/import-to-firebase.mjs`: Supabase에서 내보낸 데이터를 옮기는 일회성 스크립트
 
 ## Firebase 준비
 1. Firebase 콘솔에서 프로젝트를 만들고 Authentication > 이메일/비밀번호 로그인을 켭니다.
@@ -16,6 +15,9 @@
 3. Firestore Database를 만들고(서울 `asia-northeast3` 권장) Rules 탭에 `docs/firebase/firestore.rules` 내용을 붙여 게시합니다.
 4. 프로젝트 설정 > 내 앱 > 웹 앱을 추가하고 `firebaseConfig` 값을 `config.js`에 넣습니다.
 5. Authentication > Settings > 승인된 도메인에 GitHub Pages 주소(`<계정>.github.io`)를 추가합니다.
+
+## 처음 시작
+기존 Supabase 데이터는 옮기지 않았습니다. 첫 로그인 후 홈의 "DAP 기본 과목 만들기"와 "+ CPPG 추가"로 기본 과목과 문제를 채웁니다.
 
 ## 무료 요금제 제약
 - 파일 저장소(Storage)를 쓰지 않아서, 문제 이미지는 줄여서 문제 문서 안에 저장합니다.
