@@ -1,6 +1,7 @@
 import { sb } from './db.js';
 import { DAP_SEED } from './seed.js';
 import { CPPG_SEED } from './seed-cppg.js';
+import { DAP_QUESTIONS } from './dap-questions.js';
 import { parseCSV, mapRows } from './csv.js';
 import { diagramUrl } from './diagrams.js';
 import { LESSONS } from './lessons.js';
@@ -36,7 +37,7 @@ async function fetchAll(table, cols, order) {
 async function loadAll() {
   const [certs, lines, stations, questions, attempts, st, notes] = await Promise.all([
     fetchAll('certifications', '*', 'id'), fetchAll('lines', '*', 'id'), fetchAll('stations', '*', 'id'),
-    fetchAll('questions', 'id,station_id,answer,difficulty,review_status', 'id'),
+    fetchAll('questions', 'id,station_id,answer,difficulty,review_status,body', 'id'),
     fetchAll('attempts', 'id,question_id,correct,self_rating,seconds,created_at,next_review_at', 'id'),
     sb.from('user_settings').select('*').maybeSingle(),
     fetchAll('station_notes', '*', 'id').catch(() => [])
@@ -185,24 +186,31 @@ async function seedCert(seed, existing) {
   localStorage.setItem('certId', c.id);
   await loadAll(); route();
 }
-const seedTotal = (seed) => seed.lines.reduce((n, l) => n + l.stations.reduce((m, s) => m + [].concat(s[2] || []).length, 0), 0);
+// DAP 보충용: 역 이름별 문제 목록을 과목 구조에 붙인다
+const DAP_TOPUP = { lines: DAP_SEED.lines.map((l) => ({ name: l.name, stations: l.stations.map(([n, d]) => [n, d, DAP_QUESTIONS[n] || []]) })) };
+const topUpFor = (cert) => (/CPPG/i.test(cert.name) ? CPPG_SEED : /DAP/i.test(cert.name) ? DAP_TOPUP : null);
+const certStations = (cert) => { const ids = new Set(S.lines.filter((l) => l.certification_id === cert.id).map((l) => l.id)); return S.stations.filter((s) => ids.has(s.line_id)); };
+// 아직 등록되지 않은 문제만 고른다 (existing: '역id|질문' 집합)
+function missingQuestions(seed, cert, existing) {
+  const ls = S.lines.filter((l) => l.certification_id === cert.id), add = [];
+  seed.lines.forEach((sl) => {
+    const l = ls.find((x) => x.name === sl.name); if (!l) return;
+    sl.stations.forEach(([n, d, q]) => {
+      const st = S.stations.find((x) => x.line_id === l.id && x.name === n); if (!st) return;
+      [].concat(q || []).forEach((x) => { if (!existing.has(st.id + '|' + x.body)) add.push({ station_id: st.id, qtype: 'choice', body: x.body, options: x.options, answer: x.answer, explanation: x.explanation || null, difficulty: x.difficulty || d, source: seed === DAP_TOPUP ? 'ai' : 'manual', review_status: 'reviewed' }); });
+    });
+  });
+  return add;
+}
 async function topUpCert(seed, cert) {
-  const ls = S.lines.filter((l) => l.certification_id === cert.id);
-  const sts = S.stations.filter((s) => ls.some((l) => l.id === s.line_id));
+  const sts = certStations(cert);
   const existing = new Set();
   for (let from = 0; ; from += 1000) {
     const rows = unwrap(await sb.from('questions').select('station_id,body').in('station_id', sts.map((s) => s.id)).range(from, from + 999));
     rows.forEach((r) => existing.add(r.station_id + '|' + r.body));
     if (rows.length < 1000) break;
   }
-  const add = [];
-  seed.lines.forEach((sl) => {
-    const l = ls.find((x) => x.name === sl.name); if (!l) return;
-    sl.stations.forEach(([n, d, q]) => {
-      const st = sts.find((x) => x.line_id === l.id && x.name === n); if (!st) return;
-      [].concat(q || []).forEach((x) => { if (!existing.has(st.id + '|' + x.body)) add.push({ station_id: st.id, qtype: 'choice', body: x.body, options: x.options, answer: x.answer, explanation: x.explanation || null, difficulty: d, source: 'manual', review_status: 'reviewed' }); });
-    });
-  });
+  const add = missingQuestions(seed, cert, existing);
   for (let i = 0; i < add.length; i += 100) unwrap(await sb.from('questions').insert(add.slice(i, i + 100)));
   await loadAll(); route();
   return add.length;
@@ -223,12 +231,12 @@ function resourcesHtml(cert, lines) {
 }
 
 function topUpHtml(cert, lines) {
-  if (!/CPPG/i.test(cert.name) || !isMine(cert) || !lines.length) return '';
-  const lineIds = new Set(lines.map((l) => l.id));
-  const stIds = new Set(S.stations.filter((s) => lineIds.has(s.line_id)).map((s) => s.id));
-  const have = S.questions.filter((q) => stIds.has(q.station_id)).length, need = seedTotal(CPPG_SEED) - have;
-  if (need <= 0) return '';
-  return `<div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>CPPG 기출 수준 문제 보충</h3><div class="mute small">역마다 20문항을 목표로 부족한 문제 ${need}개를 채워 넣어요. 이미 있는 문제는 건드리지 않아요.</div></div><button class="btn pri" id="topUpCppg">문제 ${need}개 채우기</button></div>`;
+  const seed = topUpFor(cert);
+  if (!seed || !isMine(cert) || !lines.length) return '';
+  const need = missingQuestions(seed, cert, new Set(S.questions.map((q) => q.station_id + '|' + q.body))).length;
+  if (!need) return '';
+  const name = seed === CPPG_SEED ? 'CPPG' : 'DAP';
+  return `<div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>${name} 문제 보충</h3><div class="mute small">아직 없는 문제 ${need}개를 역마다 채워 넣어요. 이미 있는 문제와 풀이 기록은 건드리지 않아요.</div></div><button class="btn pri" id="topUp">문제 ${need}개 채우기</button></div>`;
 }
 
 function viewHome() {
@@ -277,8 +285,8 @@ function viewHome() {
   ${topUpHtml(cert, lines)}
   <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : (/CPPG/i.test(cert.name) && isMine(cert) ? '<div class="card col" style="align-items:center;text-align:center;padding:36px 24px"><h3>CPPG 과목이 아직 없어요</h3><p class="mute small">기본 4과목 13역과 역별 샘플 문제 1개씩을 이 자격증에 채워 넣어요.</p><button class="btn pri" id="fillCppg">CPPG 기본 과목·샘플 문제 채우기</button></div>' : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>')}</div>${resourcesHtml(cert, lines)}</div>`);
   bindCertChips();
-  const tu = document.getElementById('topUpCppg');
-  if (tu) tu.onclick = async () => { tu.disabled = true; try { const n = await topUpCert(CPPG_SEED, cert); toast(`CPPG 문제 ${n}개를 채웠어요.`); } catch (x) { toast(x.message); tu.disabled = false; } };
+  const tu = document.getElementById('topUp');
+  if (tu) tu.onclick = async () => { tu.disabled = true; tu.textContent = '채우는 중…'; try { const n = await topUpCert(topUpFor(cert), cert); toast(`문제 ${n}개를 채웠어요.`); } catch (x) { toast(x.message); route(); } };
   const fc = document.getElementById('fillCppg');
   if (fc) fc.onclick = async () => { fc.disabled = true; try { await seedCert(CPPG_SEED, cert); toast('CPPG 과목과 샘플 문제를 채웠어요.'); } catch (x) { toast(x.message); fc.disabled = false; } };
   const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
@@ -598,7 +606,7 @@ function viewRegister() {
     const tags = document.getElementById('rtg').value.split(',').map((t) => t.trim()).filter(Boolean);
     const base = { qtype: 'choice', options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value) };
     const row = { ...base, tags, image_path: imagePath, station_id: sid, body: document.getElementById('rb').value.trim(), explanation: document.getElementById('re').value.trim() || null, difficulty: Number(document.getElementById('rd').value), important: document.getElementById('ri').checked, source: 'manual', review_status: 'reviewed' };
-    const { data, error } = await sb.from('questions').insert(row).select('id,station_id,answer,difficulty,review_status').single();
+    const { data, error } = await sb.from('questions').insert(row).select('id,station_id,answer,difficulty,review_status,body').single();
     if (error) { document.getElementById('re2').textContent = error.message; return; }
     S.questions.push(data); document.getElementById('re2').textContent = '';
     ['rb', 're', 'o1', 'o2', 'o3', 'o4', 'rimg', 'rtg'].forEach((id) => { document.getElementById(id).value = ''; });
@@ -652,7 +660,7 @@ function viewCsv() {
         rows.push({ station_id: sid, qtype: 'choice', body: it.body, options: it.options, answer: it.answer, explanation: it.explanation || null, difficulty: it.difficulty, source: 'csv', review_status: 'reviewed' });
       }
       for (let i = 0; i < rows.length; i += 200) {
-        const got = unwrap(await sb.from('questions').insert(rows.slice(i, i + 200)).select('id,station_id,answer,difficulty,review_status'));
+        const got = unwrap(await sb.from('questions').insert(rows.slice(i, i + 200)).select('id,station_id,answer,difficulty,review_status,body'));
         S.questions.push(...got);
       }
       toast(`${rows.length}문제를 가져왔어요.`); location.hash = '#/';
