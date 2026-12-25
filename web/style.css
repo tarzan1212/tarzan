@@ -1,7 +1,8 @@
 :root{--bg:#F4F6FB;--card:#FFFFFF;--card2:#EEF1F8;--line:#E1E6F0;--line2:#C9D0DF;--text:#151A24;--mute:#5A6478;--blue:#2F5BE0;--blue2:#2F5BE0;--ok:#0B8A5C;--bad:#D32F3C;--input:#FFFFFF;--sub:#3B4457;--lc:#2F5BE0;--pillon:#E8EEFF;--okbg:#E5F6EE;--badbg:#FDECEE;--nodebg:#FFFFFF}
 [data-theme=dark]{--bg:#0E121A;--card:#171C26;--card2:#222938;--line:#2A3243;--line2:#3B4559;--text:#E8ECF4;--mute:#9AA5BA;--blue:#4F73F0;--blue2:#8AA5FF;--ok:#3DCB8E;--bad:#FF7A85;--input:#1D2330;--sub:#B8C1D3;--pillon:#25305A;--okbg:#12362A;--badbg:#3B1A20;--nodebg:#171C26;color-scheme:dark}
 *{box-sizing:border-box}
-html{overflow-y:scroll;scrollbar-gutter:stable}
+/* 좌우로는 움직이지 않게 고정합니다. 세로 스크롤과 두 손가락 확대는 그대로 됩니다. */
+html{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom;-webkit-text-size-adjust:100%}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans KR',system-ui,sans-serif}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font-family:inherit;font-size:15px}
@@ -23,7 +24,7 @@ h1{font-size:30px;margin:0}h2{font-size:20px;margin:0}h3{font-size:16px;margin:0
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .btn.sm{min-height:44px;padding:0 16px;font-size:14px}
 .btn:disabled{opacity:.5;cursor:default}
-input,select,textarea{width:100%;background:var(--input);color:var(--text);border:1px solid var(--line2);border-radius:12px;padding:12px 14px}
+input,select,textarea{width:100%;min-width:0;max-width:100%;background:var(--input);color:var(--text);border:1px solid var(--line2);border-radius:12px;padding:12px 14px}
 input[type=checkbox]{width:18px;height:18px;padding:0;flex:none;accent-color:var(--blue)}
 .chk{display:flex;align-items:center;gap:10px;margin:0;font-weight:500;color:var(--text);cursor:pointer;line-height:1.4}
 .tools{display:flex;align-items:center;gap:8px}
