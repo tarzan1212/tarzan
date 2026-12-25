@@ -6,7 +6,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font-family:inherit;font-size:15px}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-#app{min-height:100vh}
+#app{min-height:100vh;overflow-x:clip;overflow-wrap:break-word}
 .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 96px}
 .top{background:var(--card);display:flex;align-items:center;gap:20px;padding:0 20px;min-height:64px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .top .brand{font-size:18px;font-weight:700}
@@ -42,15 +42,16 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .line-card{display:flex;flex-direction:column;gap:12px;border-left:6px solid var(--lc)}
 .line-head{display:flex;align-items:center;gap:12px}
 .badge{width:34px;height:34px;border-radius:50%;background:var(--lc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
-.stations{display:flex;overflow-x:auto;padding-bottom:6px}
-.stw{flex:1 0 76px;min-width:76px;display:flex;flex-direction:column;align-items:center}
+/* 폰에서는 옆으로 밀지 않도록 역을 여러 줄로 접습니다. */
+.stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));row-gap:14px;padding-bottom:6px}
+.stw{min-width:0;display:flex;flex-direction:column;align-items:center}
 .st{width:100%;position:relative;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:var(--text);cursor:pointer;padding:0 2px}
 .st .l,.st .r{position:absolute;top:21px;height:4px}.st .l{left:0;right:50%}.st .r{left:50%;right:0}
 .st .node{position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
 .st .node i{width:26px;height:26px;border-radius:50%;border:5px solid var(--line2);background:var(--nodebg);display:block}
 .st.done .node i{background:var(--lc);border-color:var(--lc)}.st.now .node i{border-color:var(--lc)}
 .st.sel .node i{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--lc)}
-.st .nm{font-size:12px;font-weight:700;text-align:center;margin-top:4px;word-break:keep-all;color:var(--mute)}
+.st .nm{font-size:12px;font-weight:700;text-align:center;margin-top:4px;word-break:keep-all;overflow-wrap:anywhere;color:var(--mute)}
 .st.done .nm{color:var(--text)}.st.now .nm{color:var(--lc)}
 .st .sb{font-size:11px;color:var(--mute);margin-top:2px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--text);cursor:pointer;min-height:48px;font-size:16px}
@@ -65,7 +66,8 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 .err{color:var(--bad);font-size:14px}.okc{color:var(--ok)}
 .login{max-width:380px;margin:12vh auto;padding:0 20px;display:flex;flex-direction:column;gap:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1E2533;color:#fff;border:1px solid #1E2533;border-radius:12px;padding:12px 18px;font-size:14px;z-index:9}
-@media(max-width:720px){.grid2{grid-template-columns:1fr}h1{font-size:24px}
+/* 글자가 16px보다 작으면 아이폰이 입력할 때 화면을 확대합니다. */
+@media(max-width:720px){input,select,textarea{font-size:16px}.grid2{grid-template-columns:1fr}h1{font-size:24px}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 12px 8px;min-height:0}
 .top .brand{grid-column:1;grid-row:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .tools{grid-column:2;grid-row:1}.top .chip{padding:5px 10px;font-size:12px;white-space:nowrap}
