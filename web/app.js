@@ -197,7 +197,7 @@ function missingQuestions(seed, cert, existing) {
     const l = ls.find((x) => x.name === sl.name); if (!l) return;
     sl.stations.forEach(([n, d, q]) => {
       const st = S.stations.find((x) => x.line_id === l.id && x.name === n); if (!st) return;
-      [].concat(q || []).forEach((x) => { if (!existing.has(st.id + '|' + x.body)) add.push({ station_id: st.id, qtype: 'choice', body: x.body, options: x.options, answer: x.answer, explanation: x.explanation || null, difficulty: x.difficulty || d, source: seed === DAP_TOPUP ? 'ai' : 'manual', review_status: 'reviewed' }); });
+      [].concat(q || []).forEach((x) => { if (!existing.has(st.id + '|' + x.body)) add.push({ station_id: st.id, qtype: 'choice', body: x.body, options: x.options, answer: x.answer, explanation: x.explanation || null, ...(x.image ? { image_path: x.image } : {}), difficulty: x.difficulty || d, source: seed === DAP_TOPUP ? 'ai' : 'manual', review_status: 'reviewed' }); });
     });
   });
   return add;
@@ -406,7 +406,7 @@ function viewSolve() {
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
   <div class="xs mute" style="text-align:center">키보드: 1~4 보기 선택 · Enter 또는 → 다음 문제 · ← 이전 문제</div>
-  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
+  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제에 딸린 표나 그림" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
   <div class="col" style="gap:10px">${opts}</div>${extra}
   <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
     const r = R.results.find((y) => y.q.id === x.id) || LA.get(x.id);
