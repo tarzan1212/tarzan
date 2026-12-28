@@ -1,7 +1,7 @@
 // 문제에 붙는 내장 도식. 문제의 image_path가 'svg:이름' 이면 여기서 그림을 만들어 보여줍니다.
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const wrap = (w, h, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="'Noto Sans KR','Malgun Gothic',sans-serif" font-size="13"><rect width="${w}" height="${h}" fill="#fff"/>${inner}</svg>`;
-const text = (x, y, t, o = '') => `<text x="${x}" y="${y}" fill="#151A24" ${o}>${esc(t)}</text>`;
+const text = (x, y, t, o = '') => `<text x="${x}" y="${y}" ${/fill=/.test(o) ? '' : 'fill="#151A24"'} ${o}>${esc(t)}</text>`;
 const line = (x1, y1, x2, y2, o = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5A6478" stroke-width="1.5" ${o}/>`;
 function entity(x, y, w, title, cols) {
   const h = 28 + cols.length * 20 + 6;
@@ -106,6 +106,110 @@ D.star = () => wrap(560, 300, entity(200, 90, 160, '판매', ['일자키 (FK)', 
   + entity(20, 20, 130, '일자', ['일자키', '연월', '요일']) + entity(410, 20, 130, '매장', ['매장키', '매장명', '지역'])
   + entity(20, 200, 130, '상품', ['상품키', '상품명', '분류키 (FK)']) + entity(410, 200, 130, '상품분류', ['분류키', '분류명'])
   + line(150, 60, 200, 110) + line(410, 60, 360, 110) + line(150, 236, 200, 180) + line(150, 250, 410, 250));
+
+
+// ---- 학습 화면용 개념도 ----
+const box = (x, y, w, h, t, fill = '#E8EEFF', stroke = '#2F5BE0', o = '') => {
+  const ls = String(t).split('\n'), y0 = y + h / 2 - (ls.length - 1) * 8 + 5;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`
+    + ls.map((l, i) => text(x + w / 2, y0 + i * 16, l, `text-anchor="middle" ${o}`)).join('');
+};
+const arrow = (x1, y1, x2, y2, c = '#5A6478') => {
+  const a = Math.atan2(y2 - y1, x2 - x1), d = 8, p = (k) => `${(x2 - d * Math.cos(a + k)).toFixed(1)},${(y2 - d * Math.sin(a + k)).toFixed(1)}`;
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.5"/><polygon points="${x2},${y2} ${p(0.4)} ${p(-0.4)}" fill="${c}"/>`;
+};
+const GR = '#E5F6EE', GS = '#0B8A5C', YE = '#FFF4D6', YS = '#B7791F', RD = '#FDECEE', RS = '#D32F3C';
+
+D.ls_ea = () => wrap(560, 250, text(20, 22, '전사아키텍처(EA)의 4개 영역', 'font-weight="700"')
+  + box(150, 36, 260, 40, '비즈니스 아키텍처 (BA)\n업무 기능·프로세스·조직') + box(150, 90, 260, 40, '데이터 아키텍처 (DA)\n주제영역·데이터 모델·표준', GR, GS, 'font-weight="700"')
+  + box(150, 144, 260, 40, '애플리케이션 아키텍처 (AA)\n업무 시스템·인터페이스') + box(150, 198, 260, 40, '기술 아키텍처 (TA)\nHW·SW·네트워크·보안')
+  + arrow(280, 76, 280, 90) + arrow(280, 130, 280, 144) + arrow(280, 184, 280, 198)
+  + text(430, 114, '← DAP가 다루는 영역', `fill="${GS}" font-weight="700"`));
+
+D.ls_matrix = () => {
+  const g = grid(20, 40, [110, 130, 150, 130], ['관점', '개괄적(계획자)', '개념적(책임자)', '논리적(설계자)'], [['데이터 영역', '주제영역 목록', '개념 데이터 모델', '논리 데이터 모델'], ['핵심 질문', '무슨 데이터가 있나', '핵심 엔터티·관계', '상세 속성·식별자']]);
+  return wrap(620, 190, text(20, 24, '데이터 아키텍처 매트릭스 (위 → 아래로 갈수록 구체화)', 'font-weight="700"') + g.svg
+    + box(20, g.bottom + 14, 140, 30, '물리적: 물리 모델', YE, YS) + text(176, g.bottom + 34, '← DBMS 테이블·컬럼·인덱스. 각 단계 산출물은 위 단계와 추적 가능'));
+};
+
+D.ls_p2p = () => {
+  const pts = [[60, 60], [200, 40], [320, 90], [250, 190], [110, 190], [30, 130]];
+  let l = '';
+  pts.forEach((a, i) => pts.forEach((b, j) => { if (j > i) l += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#94A3B8"/>`; }));
+  const hub = pts.map((a) => `<line x1="${a[0] + 330}" y1="${a[1]}" x2="${510}" y2="${115}" stroke="#2F5BE0" stroke-width="1.5"/>`).join('');
+  const n1 = pts.map((a) => `<circle cx="${a[0]}" cy="${a[1]}" r="14" fill="#fff" stroke="#2F5BE0" stroke-width="1.5"/>`).join('');
+  const n2 = pts.map((a) => `<circle cx="${a[0] + 330}" cy="${a[1]}" r="14" fill="#fff" stroke="#2F5BE0" stroke-width="1.5"/>`).join('');
+  return wrap(700, 250, text(20, 20, '점대점: 6개 시스템 → 연결 15개', 'font-weight="700"') + l + n1
+    + text(380, 20, '허브(EAI): 6개 시스템 → 연결 6개', 'font-weight="700"') + hub + n2 + `<circle cx="510" cy="115" r="22" fill="#E8EEFF" stroke="#2F5BE0" stroke-width="2"/>` + text(510, 120, '허브', 'text-anchor="middle" font-weight="700"')
+    + text(20, 236, 'N(N-1)/2 로 폭증') + text(380, 236, 'N 개로 선형 증가'));
+};
+
+D.ls_mdm = () => {
+  const g = grid(14, 36, [86, 150, 110, 100, 110], ['방식', '데이터 위치', '허브 → 원천 반영', '정합성', '도입 난이도'],
+    [['레지스트리', '원천(허브는 키 매핑만)', '없음', '낮음', '쉬움'], ['통합', '허브에 모음(분석용)', '없음', '중간', '중간'], ['공존', '원천 + 허브 동기화', '있음(양방향)', '높음', '어려움'], ['중앙집중', '허브에서만 생성·변경', '전부 허브 기준', '최고', '가장 어려움']]);
+  return wrap(580, 210, text(14, 24, 'MDM 구현 방식 비교', 'font-weight="700"') + g.svg);
+};
+
+D.ls_steps = () => wrap(600, 200, text(20, 22, '데이터 모델링 3단계', 'font-weight="700"')
+  + box(14, 40, 170, 90, '개념 데이터 모델\n주제영역 · 핵심 엔터티\n관계(큰 그림)') + box(214, 40, 170, 90, '논리 데이터 모델\n속성 · 식별자 · 정규화\nM:N 해소 · 이력', GR, GS) + box(414, 40, 170, 90, '물리 데이터 모델\n테이블 · 컬럼 · 인덱스\n반정규화 · 성능', YE, YS)
+  + arrow(184, 85, 214, 85) + arrow(384, 85, 414, 85)
+  + text(20, 160, '구체성 ↑, DBMS 독립성 ↓ →', 'font-weight="700"') + text(20, 184, '개념·논리: 업무 관점(DBMS 무관) / 물리: DBMS 제약과 성능을 반영'));
+
+D.ls_btree = () => {
+  const lf = [[20, 'AAA→RID'], [165, 'CCC→RID'], [310, 'FFF→RID'], [455, 'KKK→RID']];
+  return wrap(600, 250, text(20, 20, 'B-Tree 인덱스: 수직 탐색 후 리프에서 수평 탐색', 'font-weight="700"')
+    + box(220, 34, 160, 34, 'Root') + box(90, 100, 130, 34, 'Branch') + box(380, 100, 130, 34, 'Branch', '#E8EEFF')
+    + arrow(280, 68, 170, 100) + arrow(320, 68, 440, 100)
+    + lf.map(([x, t]) => box(x, 170, 125, 34, t, GR, GS)).join('') + arrow(155, 134, 80, 170) + arrow(175, 134, 225, 170) + arrow(440, 134, 370, 170) + arrow(460, 134, 515, 170)
+    + lf.slice(0, 3).map(([x], i) => arrow(x + 125, 187, lf[i + 1][0], 187, GS)).join('')
+    + text(20, 232, '수직 탐색(Root→Leaf)은 Random Access, 리프 간 이동은 Sequential Access (리프는 양방향 연결)'));
+};
+
+D.ls_mm = () => wrap(640, 330, text(20, 22, '해소 전: 학생과 과목은 M:N (RDB로 바로 구현 불가)', `font-weight="700" fill="${RS}"`)
+  + entity(30, 36, 130, '학생', ['학번 (PK)', '이름']) + entity(480, 36, 130, '과목', ['과목코드 (PK)', '과목명'])
+  + line(160, 72, 480, 72) + text(166, 64, 'M', 'font-weight="700"') + text(464, 64, 'N', 'font-weight="700"')
+  + `<line x1="20" y1="146" x2="620" y2="146" stroke="#C9D0DF" stroke-dasharray="5 4"/>`
+  + text(20, 170, '해소 후: 교차 엔터티(수강)를 두어 1:N, N:1 두 관계로 분해', `font-weight="700" fill="${GS}"`)
+  + entity(30, 186, 130, '학생', ['학번 (PK)', '이름']) + entity(480, 186, 130, '과목', ['과목코드 (PK)', '과목명'])
+  + entity(235, 180, 170, '수강', ['학번 (PK, FK)', '과목코드 (PK, FK)', '수강일자'])
+  + line(160, 222, 235, 222) + text(164, 214, '1', 'font-weight="700"') + text(218, 214, 'N', 'font-weight="700"')
+  + line(405, 222, 480, 222) + text(408, 214, 'N', 'font-weight="700"') + text(464, 214, '1', 'font-weight="700"'));
+
+D.ls_nf = () => wrap(620, 190, text(20, 20, '정규화 단계와 제거 대상', 'font-weight="700"')
+  + box(10, 40, 100, 50, '비정규\n(반복 그룹)', RD, RS) + box(130, 40, 100, 50, '1NF\n원자값') + box(250, 40, 100, 50, '2NF\n부분종속 제거') + box(370, 40, 100, 50, '3NF\n이행종속 제거') + box(490, 40, 120, 50, 'BCNF\n결정자=후보키', GR, GS)
+  + arrow(110, 65, 130, 65) + arrow(230, 65, 250, 65) + arrow(350, 65, 370, 65) + arrow(470, 65, 490, 65)
+  + text(14, 125, '1NF → 자식 엔터티 생성 / 2NF → 부모 엔터티 생성 / 3NF → 참조(코드) 엔터티 생성') + text(14, 150, '이후 4NF(다치종속), 5NF(조인종속)는 심화 개념')
+  + text(14, 175, '정규화의 목적: 중복 제거 · 이상 현상 방지 · 구조 안정성', `fill="${GS}" font-weight="700"`));
+
+D.ls_join = () => wrap(660, 230, text(20, 20, '3가지 조인 방식', 'font-weight="700"')
+  + box(14, 36, 200, 70, 'Nested Loop\n선행 행마다 후행을 인덱스로\n랜덤 액세스 · 소량·OLTP') + box(230, 36, 200, 70, 'Sort Merge\n양쪽 정렬 후 병합\n인덱스 무관 · 정렬 부담', YE, YS) + box(446, 36, 200, 70, 'Hash\n작은 쪽으로 해시 테이블\n큰 쪽으로 탐색 · 대량·=조인', GR, GS)
+  + text(14, 135, '선행(Driving) 테이블 선택이 핵심: 조건으로 건수를 가장 많이 줄이는 테이블이 먼저') + text(14, 160, '드라이빙 100건 × 후행 인덱스 탐색 3블록 = 약 300블록 (NL 비용 개략)')
+  + text(14, 185, 'Hash는 등치(=) 조인만 가능, Sort Merge·NL은 범위 조인도 가능', `fill="${RS}"`));
+
+D.ls_quality = () => wrap(660, 150, text(20, 20, '데이터 품질 관리 순환 (PDCA)', 'font-weight="700"')
+  + box(14, 40, 140, 56, '계획\n품질 기준·지표 정의') + box(174, 40, 140, 56, '진단\n프로파일링·측정', YE, YS) + box(334, 40, 140, 56, '개선\n원인분석·정제·예방', GR, GS) + box(494, 40, 150, 56, '모니터링\n지표 추적·정기 진단')
+  + arrow(154, 68, 174, 68) + arrow(314, 68, 334, 68) + arrow(474, 68, 494, 68)
+  + text(14, 128, '※ 일회성 정제로 끝내지 않고 진단 → 개선 → 모니터링을 반복해야 품질이 유지됩니다'));
+
+D.ls_part = () => wrap(660, 210, text(20, 20, '파티셔닝 3종류', 'font-weight="700"')
+  + box(14, 36, 200, 60, 'Range\n값의 범위 (예: 월·분기)\n이력·기간 조회에 유리') + box(230, 36, 200, 60, 'List\n불연속 값 목록 (예: 지역)\n특정 값 그룹 관리', YE, YS) + box(446, 36, 200, 60, 'Hash\n해시 함수로 균등 분산\n균등 분산·병렬 처리', GR, GS)
+  + text(14, 125, '장점: 파티션 프루닝(조건에 맞는 파티션만 읽기) · 파티션 단위 백업/삭제 · 관리 편의') + text(14, 150, '주의: 파티션 키가 조건절에 없으면 전체 파티션을 읽음 / 파티션 키는 자주 쓰는 조건 컬럼으로')
+  + text(14, 175, '로컬 인덱스(파티션별) vs 글로벌 인덱스(전체) 구분', `fill="${RS}"`));
+
+D.ls_dw = () => wrap(680, 200, text(20, 20, 'DW 데이터 흐름', 'font-weight="700"')
+  + box(10, 50, 110, 80, '원천 시스템\n(ERP·CRM·로그)') + box(150, 50, 100, 80, 'ETL\n추출·변환·적재', YE, YS) + box(280, 50, 110, 80, '스테이징\n(임시 정제)') + box(420, 50, 110, 80, 'DW\n주제 중심\n통합·이력', GR, GS) + box(560, 40, 110, 40, '데이터 마트') + box(560, 100, 110, 40, 'BI·리포트')
+  + arrow(120, 90, 150, 90) + arrow(250, 90, 280, 90) + arrow(390, 90, 420, 90) + arrow(530, 90, 560, 60) + arrow(530, 100, 560, 120)
+  + text(14, 175, 'DW 특성(Inmon): 주제 중심 · 통합 · 시계열(이력) · 비휘발성'));
+
+D.ls_lock = () => wrap(600, 235, text(20, 20, '잠금(Lock)과 교착상태(Deadlock)', 'font-weight="700"')
+  + box(40, 50, 120, 40, '트랜잭션 T1') + box(440, 50, 120, 40, '트랜잭션 T2') + box(40, 130, 120, 40, '자원 A', YE, YS) + box(440, 130, 120, 40, '자원 B', YE, YS)
+  + arrow(100, 130, 100, 92, GS) + arrow(500, 130, 500, 92, GS) + arrow(160, 70, 440, 150, RS) + arrow(440, 70, 160, 150, RS)
+  + text(60, 196, 'T1은 A를 잡고 B를 기다리고, T2는 B를 잡고 A를 기다림 → 서로 무한 대기', `fill="${RS}" font-weight="700"`) + text(60, 220, '해결: 접근 순서 통일 · 트랜잭션 짧게 · 타임아웃/교착 감지 후 한쪽 롤백'));
+
+D.ls_flow = () => wrap(660, 150, text(20, 20, '데이터 요건 도출 흐름', 'font-weight="700"')
+  + box(14, 40, 120, 56, '요구사항\n수집·분석') + box(154, 40, 120, 56, '데이터 요건\n식별·명세') + box(294, 40, 120, 56, '개념 데이터\n모델 작성', GR, GS) + box(434, 40, 100, 56, '검증\n(리뷰)', YE, YS) + box(554, 40, 92, 56, '추적·변경\n관리')
+  + arrow(134, 68, 154, 68) + arrow(274, 68, 294, 68) + arrow(414, 68, 434, 68) + arrow(534, 68, 554, 68)
+  + text(14, 128, '요건 추적 매트릭스: 요구사항 ↔ 데이터 요건 ↔ 모델 요소(엔터티·속성)를 양방향으로 연결'));
 
 export function diagramUrl(name) {
   const f = D[name]; if (!f) return null;

@@ -111,3 +111,17 @@ label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-botto
 label.pill{display:inline-flex;align-items:center}
 @media(max-width:900px){.reg-grid{grid-template-columns:1fr}.reg-grid aside{position:static}}
 [hidden]{display:none!important}
+.lesson h4{margin:12px 0 4px;font-size:15px;color:var(--text)}
+.lesson ol{margin:4px 0;padding-left:22px;line-height:1.8;color:var(--sub)}
+.lesson code{background:var(--card2);padding:1px 6px;border-radius:5px;font-size:.92em;color:var(--text)}
+.lesson pre{margin:8px 0;padding:12px 14px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);overflow-x:auto;font-size:13px;line-height:1.6;color:var(--text)}
+.lesson .ex{margin:10px 0;padding:10px 14px;border-radius:10px;border:1px dashed var(--line2);background:var(--card2);color:var(--text);line-height:1.7;font-size:14px}
+.lesson .tbl{margin:10px 0;overflow-x:auto}
+.lesson table{border-collapse:collapse;width:100%;min-width:440px;font-size:13.5px}
+.lesson th,.lesson td{border:1px solid var(--line2);padding:7px 10px;text-align:left;vertical-align:top;line-height:1.6;color:var(--sub)}
+.lesson th{background:var(--pillon);color:var(--text);font-weight:700;white-space:nowrap}
+.lesson td b{color:var(--text)}
+.lesson .fig{margin:12px 0;text-align:center}
+.lesson .fig img{max-width:100%;height:auto;border:1px solid var(--line2);border-radius:10px;background:#fff}
+.lesson .fig figcaption{margin-top:4px;font-size:12px;color:var(--sub)}
+.lesson .dhead{margin:26px 0 2px;padding:8px 14px;border-radius:10px;background:var(--lc,var(--blue));color:#fff;font-weight:800;font-size:15px}
