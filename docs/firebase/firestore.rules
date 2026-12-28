@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function mine(d) { return signedIn() && d.user_id == request.auth.uid; }
+
+    // 로그인한 계정의 이메일 기록 (이메일로 자격증 공유할 때 조회)
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 소유자는 읽기/쓰기, 공유받은 계정(shared_with)은 읽기만
+    match /{coll}/{id} {
+      allow read: if coll in ['certifications', 'lines', 'stations', 'questions', 'station_notes']
+        && (mine(resource.data) || (signedIn() && request.auth.uid in resource.data.shared_with));
+      allow create: if coll in ['certifications', 'lines', 'stations', 'questions', 'station_notes', 'attempts', 'user_settings']
+        && mine(request.resource.data);
+      allow update: if coll in ['certifications', 'lines', 'stations', 'questions', 'station_notes', 'attempts', 'user_settings']
+        && mine(resource.data) && request.resource.data.user_id == resource.data.user_id;
+      allow delete: if coll in ['certifications', 'lines', 'stations', 'questions', 'station_notes', 'attempts', 'user_settings']
+        && mine(resource.data);
+      // 풀이 기록과 설정은 본인만 읽음
+      allow read: if coll in ['attempts', 'user_settings'] && mine(resource.data);
+    }
+  }
+}

@@ -1,12 +1,13 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { sb } from './db.js';
 import { DAP_SEED } from './seed.js';
+import { CPPG_SEED } from './seed-cppg.js';
+import { DAP_QUESTIONS } from './dap-questions.js';
 import { parseCSV, mapRows } from './csv.js';
 import { diagramUrl } from './diagrams.js';
 import { LESSONS } from './lessons.js';
+import { resourcesFor } from './resources.js';
 import { DETAIL } from './lessons-detail.js';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const unwrap = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -37,7 +38,7 @@ async function fetchAll(table, cols, order) {
 async function loadAll() {
   const [certs, lines, stations, questions, attempts, st, notes] = await Promise.all([
     fetchAll('certifications', '*', 'id'), fetchAll('lines', '*', 'id'), fetchAll('stations', '*', 'id'),
-    fetchAll('questions', 'id,station_id,answer,difficulty,review_status', 'id'),
+    fetchAll('questions', 'id,station_id,answer,difficulty,review_status,body', 'id'),
     fetchAll('attempts', 'id,question_id,correct,self_rating,seconds,created_at,next_review_at', 'id'),
     sb.from('user_settings').select('*').maybeSingle(),
     fetchAll('station_notes', '*', 'id').catch(() => [])
@@ -142,9 +143,11 @@ function toggleTheme() {
 function certChips() {
   if (!S.certs.length) return '';
   return `<div class="pills" role="group" aria-label="자격증 선택">${S.certs.map((c) =>
-    `<button class="pill ${c.id === S.certId ? 'on' : ''}" data-cert="${c.id}" aria-pressed="${c.id === S.certId}">${esc(c.name)}${isMine(c) ? '' : ' <span class="xs" style="color:var(--mute)">공유받음</span>'} <span style="color:var(--blue2)">${esc(dday(c))}</span></button>`).join('')}</div>`;
+    `<button class="pill ${c.id === S.certId ? 'on' : ''}" data-cert="${c.id}" aria-pressed="${c.id === S.certId}">${esc(c.name)}${isMine(c) ? '' : ' <span class="xs" style="color:var(--mute)">공유받음</span>'} <span style="color:var(--blue2)">${esc(dday(c))}</span></button>`).join('')}${S.certs.some((c) => /CPPG/i.test(c.name)) ? '' : '<button class="pill" id="addCppg">+ CPPG 추가</button>'}</div>`;
 }
 function bindCertChips() {
+  const ac = document.getElementById('addCppg');
+  if (ac) ac.onclick = async () => { ac.disabled = true; try { await seedCert(CPPG_SEED); toast('CPPG 과목과 샘플 문제를 만들었어요.'); } catch (x) { toast(x.message); ac.disabled = false; } };
   document.querySelectorAll('[data-cert]').forEach((b) => b.onclick = () => { S.certId = Number(b.dataset.cert); localStorage.setItem('certId', S.certId); S.selStation = null; route(); });
 }
 function optionsSelect(sel) {
@@ -167,18 +170,75 @@ function viewLogin(msg) {
 }
 
 // ---------- 홈 / 노선도 ----------
-async function seedDAP() {
-  const c = unwrap(await sb.from('certifications').insert({ name: DAP_SEED.name, full_name: DAP_SEED.full_name }).select().single());
-  const ls = unwrap(await sb.from('lines').insert(DAP_SEED.lines.map((l, i) => ({ certification_id: c.id, name: l.name, sort_order: i }))).select());
+async function seedCert(seed, existing) {
+  let c = existing;
+  if (c) { if (!c.full_name) unwrap(await sb.from('certifications').update({ full_name: seed.full_name }).eq('id', c.id)); }
+  else c = unwrap(await sb.from('certifications').insert({ name: seed.name, full_name: seed.full_name, sort_order: S.certs.length }).select().single());
+  const ls = unwrap(await sb.from('lines').insert(seed.lines.map((l, i) => ({ certification_id: c.id, name: l.name, sort_order: i }))).select());
   const sts = [];
-  ls.sort((a, b) => a.sort_order - b.sort_order).forEach((l, i) => DAP_SEED.lines[i].stations.forEach(([n, d], k) => sts.push({ line_id: l.id, name: n, difficulty: d, sort_order: k })));
-  unwrap(await sb.from('stations').insert(sts));
+  ls.sort((a, b) => a.sort_order - b.sort_order).forEach((l, i) => seed.lines[i].stations.forEach(([n, d], k) => sts.push({ line_id: l.id, name: n, difficulty: d, sort_order: k })));
+  const rows = unwrap(await sb.from('stations').insert(sts).select());
+  const sample = [];
+  ls.forEach((l, i) => seed.lines[i].stations.forEach(([n, d, q]) => {
+    const st = rows.find((r) => r.line_id === l.id && r.name === n);
+    if (st) [].concat(q || []).forEach((x) => sample.push({ station_id: st.id, qtype: 'choice', body: x.body, options: x.options, answer: x.answer, explanation: x.explanation || null, difficulty: d, source: 'manual', review_status: 'reviewed' }));
+  }));
+  if (sample.length) unwrap(await sb.from('questions').insert(sample));
   localStorage.setItem('certId', c.id);
   await loadAll(); route();
 }
+// DAP 보충용: 역 이름별 문제 목록을 과목 구조에 붙인다
+const DAP_TOPUP = { lines: DAP_SEED.lines.map((l) => ({ name: l.name, stations: l.stations.map(([n, d]) => [n, d, DAP_QUESTIONS[n] || []]) })) };
+const topUpFor = (cert) => (/CPPG/i.test(cert.name) ? CPPG_SEED : /DAP/i.test(cert.name) ? DAP_TOPUP : null);
+const certStations = (cert) => { const ids = new Set(S.lines.filter((l) => l.certification_id === cert.id).map((l) => l.id)); return S.stations.filter((s) => ids.has(s.line_id)); };
+// 아직 등록되지 않은 문제만 고른다 (existing: '역id|질문' 집합)
+function missingQuestions(seed, cert, existing) {
+  const ls = S.lines.filter((l) => l.certification_id === cert.id), add = [];
+  seed.lines.forEach((sl) => {
+    const l = ls.find((x) => x.name === sl.name); if (!l) return;
+    sl.stations.forEach(([n, d, q]) => {
+      const st = S.stations.find((x) => x.line_id === l.id && x.name === n); if (!st) return;
+      [].concat(q || []).forEach((x) => { if (!existing.has(st.id + '|' + x.body)) add.push({ station_id: st.id, qtype: 'choice', body: x.body, options: x.options, answer: x.answer, explanation: x.explanation || null, ...(x.image ? { image_path: x.image } : {}), difficulty: x.difficulty || d, source: seed === DAP_TOPUP ? 'ai' : 'manual', review_status: 'reviewed' }); });
+    });
+  });
+  return add;
+}
+async function topUpCert(seed, cert) {
+  const sts = certStations(cert);
+  const existing = new Set();
+  for (let from = 0; ; from += 1000) {
+    const rows = unwrap(await sb.from('questions').select('station_id,body').in('station_id', sts.map((s) => s.id)).range(from, from + 999));
+    rows.forEach((r) => existing.add(r.station_id + '|' + r.body));
+    if (rows.length < 1000) break;
+  }
+  const add = missingQuestions(seed, cert, existing);
+  for (let i = 0; i < add.length; i += 100) unwrap(await sb.from('questions').insert(add.slice(i, i + 100)));
+  await loadAll(); route();
+  return add.length;
+}
+const seedDAP = () => seedCert(DAP_SEED);
 
 const LINE_COLORS = ['#2F5BE0', '#0B8A4F', '#C45F00', '#7C3FD0', '#0A7E94', '#D13438', '#5B6477'];
 const lineColor = (i) => LINE_COLORS[i % LINE_COLORS.length];
+
+function resourcesHtml(cert, lines) {
+  const r = resourcesFor(cert, lines);
+  const a = (href, text, cls) => `<a class="rlink ${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+  const rows = (items) => items.map((i) => `<div class="rrow"><span class="rlabel">${esc(i.label)}</span>${a(i.yt, '유튜브', 'yt')}${a(i.blog, '블로그', 'bl')}</div>`).join('');
+  const picks = (items, cls, tag) => items.map((i) => `<a class="rpick" href="${i.url}" target="_blank" rel="noopener noreferrer"><span class="rtag ${cls}">${tag}</span><span class="rtitle">${esc(i.title)}</span>${i.line ? `<span class="xs mute">${esc(i.line)}</span>` : ''}</a>`).join('');
+  const curated = r.videos.length || r.blogs.length ? `<div class="col" style="gap:8px">${picks(r.videos, 'yt', '영상')}${picks(r.blogs, 'bl', '글')}</div>` : '';
+  const more = `<details class="rmore"><summary>${curated ? '더 찾아보기 (검색 링크)' : '검색으로 찾아보기'}</summary><div class="rgrid" style="margin-top:12px"><div class="col" style="gap:8px"><div class="xs mute">자격증 전체</div>${rows(r.topics)}</div>${r.subjects.length ? `<div class="col" style="gap:8px"><div class="xs mute">과목별</div>${rows(r.subjects)}</div>` : ''}</div></details>`;
+  return `<section class="card col" id="resources"><div><h3>${esc(cert.name)} 추천 영상 · 글</h3><div class="mute small">${curated ? '직접 확인한 영상과 글이에요. 새 탭에서 열립니다.' : `'${esc(r.base)}' 검색 결과로 이동해요. 새 탭에서 열립니다.`}</div></div>${curated}${more}</section>`;
+}
+
+function topUpHtml(cert, lines) {
+  const seed = topUpFor(cert);
+  if (!seed || !isMine(cert) || !lines.length) return '';
+  const need = missingQuestions(seed, cert, new Set(S.questions.map((q) => q.station_id + '|' + q.body))).length;
+  if (!need) return '';
+  const name = seed === CPPG_SEED ? 'CPPG' : 'DAP';
+  return `<div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>${name} 문제 보충</h3><div class="mute small">아직 없는 문제 ${need}개를 역마다 채워 넣어요. 이미 있는 문제와 풀이 기록은 건드리지 않아요.</div></div><button class="btn pri" id="topUp">문제 ${need}개 채우기</button></div>`;
+}
 
 function viewHome() {
   const cert = S.certs.find((c) => c.id === S.certId);
@@ -223,8 +283,13 @@ function viewHome() {
   <div class="card col" style="flex:1 1 300px"><div style="display:flex"><h3 style="flex:1">오늘의 목표</h3><b style="color:var(--blue2)">${Math.min(today, goal)} / ${goal}문제</b></div><div class="bar"><i style="width:${Math.min(100, Math.round(today / goal * 100))}%"></i></div><div class="mute small">${today >= goal ? '오늘 목표를 달성했어요!' : `${goal - today}문제만 더 풀면 목표 달성이에요!`}</div><div class="week">${dots}</div></div></div>
   <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 240px"><h3>오늘의 복습</h3><div class="mute small">${due.length ? `틀렸거나 헷갈린다고 표시한 문제 중 복습할 때가 된 문제가 ${due.length}개 있어요.` : '지금 복습할 문제가 없어요. 문제를 풀고 "어려워요·애매해요"를 누르면 여기에 쌓여요.'}</div></div><button class="btn pri" id="dueGo" ${due.length ? '' : 'disabled'}>복습 시작 (${due.length})</button></div>
   ${contHtml}
-  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>'}</div></div>`);
+  ${topUpHtml(cert, lines)}
+  <div class="col" style="gap:16px" id="mapTop">${lines.length ? lineHtml : (/CPPG/i.test(cert.name) && isMine(cert) ? '<div class="card col" style="align-items:center;text-align:center;padding:36px 24px"><h3>CPPG 과목이 아직 없어요</h3><p class="mute small">기본 4과목 13역과 역별 샘플 문제 1개씩을 이 자격증에 채워 넣어요.</p><button class="btn pri" id="fillCppg">CPPG 기본 과목·샘플 문제 채우기</button></div>' : '<div class="card mute">이 자격증에는 과목이 없어요. 설정에서 과목을 추가하세요.</div>')}</div>${resourcesHtml(cert, lines)}</div>`);
   bindCertChips();
+  const tu = document.getElementById('topUp');
+  if (tu) tu.onclick = async () => { tu.disabled = true; tu.textContent = '채우는 중…'; try { const n = await topUpCert(topUpFor(cert), cert); toast(`문제 ${n}개를 채웠어요.`); } catch (x) { toast(x.message); route(); } };
+  const fc = document.getElementById('fillCppg');
+  if (fc) fc.onclick = async () => { fc.disabled = true; try { await seedCert(CPPG_SEED, cert); toast('CPPG 과목과 샘플 문제를 채웠어요.'); } catch (x) { toast(x.message); fc.disabled = false; } };
   const dg = document.getElementById('dueGo'); if (dg) dg.onclick = () => startRun(null, due);
   const cg = document.getElementById('contGo'); if (cg) cg.onclick = () => startRun(contId);
   const rg = document.getElementById('recGo'); if (rg) rg.onclick = () => startRun(rec.s.id);
@@ -318,16 +383,10 @@ async function startRun(stationId, ids) {
   } catch (e) { toast(e.message); }
 }
 
-const imgCache = new Map();
 async function loadImage(path) {
   const el = document.getElementById('qimg'); if (!el) return;
   if (path.startsWith('svg:')) { const u = diagramUrl(path.slice(4)); if (u) { el.src = u; el.style.display = 'block'; } return; }
-  let url = imgCache.get(path);
-  if (!url) {
-    const { data } = await sb.storage.from('question-images').createSignedUrl(path, 3600);
-    url = data && data.signedUrl; if (url) imgCache.set(path, url);
-  }
-  if (url) { el.src = url; el.style.display = 'block'; }
+  if (path.startsWith('data:')) { el.src = path; el.style.display = 'block'; }
 }
 
 function noteHtml(stId) {
@@ -372,7 +431,7 @@ function viewSolve() {
   $app.innerHTML = `<main class="wrap" style="max-width:720px"><div class="col" style="gap:16px"><div style="display:flex;align-items:center;gap:12px"><a class="btn sm" href="#/" aria-label="그만두기" id="quit">×</a><b style="flex:1;text-align:center">${R.i + 1} / ${R.qs.length}</b><span style="width:44px"></span></div>
   <div class="bar"><i style="width:${Math.round(R.i / R.qs.length * 100)}%"></i></div>
   <div class="xs mute" style="text-align:center">키보드: 1~4 보기 선택 · Enter 또는 → 다음 문제 · ← 이전 문제</div>
-  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제 이미지" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
+  <div class="card col"><div class="xs" style="color:var(--blue2);font-weight:700">Q${R.i + 1}${q.review_status === 'draft' ? ' · 검수 전' : ''}${prev && !a && prev.self_rating === 'known' ? ' · <span style="color:var(--blue2)">외웠다고 표시한 문제</span>' : prev && !a ? (prev.correct ? ' · <span style="color:var(--ok)">이전에 맞힌 문제</span>' : ' · <span style="color:var(--bad)">이전에 틀린 문제</span>') : ''}</div><div class="q">${esc(q.body)}</div>${q.image_path ? '<img id="qimg" alt="문제에 딸린 표나 그림" style="display:none;max-width:100%;border-radius:12px;border:1px solid var(--line)">' : ''}</div>
   <div class="col" style="gap:10px">${opts}</div>${extra}
   <div class="card col" style="gap:10px"><b class="small">문제 선택</b><div class="qnav">${R.qs.map((x, k) => {
     const r = R.results.find((y) => y.q.id === x.id) || LA.get(x.id);
@@ -486,6 +545,18 @@ function viewBadges() {
 }
 
 // ---------- 문제 등록 ----------
+// 무료 요금제에는 파일 저장소가 없어서, 이미지를 줄여 문제 문서 안에 직접 저장합니다.
+async function imageToDataUrl(file) {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('이미지를 읽지 못했어요.'); });
+  for (const [maxW, q] of [[1000, 0.8], [800, 0.7], [600, 0.6]]) {
+    const k = Math.min(1, maxW / bmp.width), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', q);
+    if (url.length < 700000) return url;
+  }
+  throw new Error('이미지가 너무 커요. 더 작은 이미지를 써 주세요.');
+}
 function viewRegister() {
   { const pc = new URLSearchParams((location.hash.split('?')[1] || '')); const ps = S.stations.find((x) => x.id === Number(pc.get('station'))); if (ps) { const pl = S.lines.find((x) => x.id === ps.line_id); if (pl) S.certId = pl.certification_id; } }
   if (curCert() && !isMine(curCert())) { shell('#/register', `<div class="col" style="max-width:760px;gap:16px"><h1>문제 등록</h1>${certChips()}${readOnlyNote('문제 등록')}</div>`); bindCertChips(); return; }
@@ -504,7 +575,7 @@ function viewRegister() {
   <div class="field"><label for="rb">문제 본문</label><textarea id="rb" rows="3" required></textarea></div>
   <fieldset style="border:0;padding:0;margin:0" class="col" id="chBox"><legend class="small" style="font-weight:700;color:var(--sub);margin-bottom:6px">보기와 정답</legend>
   ${[1, 2, 3, 4].map((n) => `<div style="display:flex;gap:10px;align-items:center"><input type="radio" name="ans" value="${n}" id="a${n}" ${n === 1 ? 'checked' : ''} style="width:24px;height:24px;flex:none" aria-label="${n}번이 정답"><input id="o${n}" required aria-label="보기 ${n}" placeholder="보기 ${n}"></div>`).join('')}</fieldset>
-  <div class="field"><label for="rimg">이미지 (선택, 5MB 이하 PNG·JPG·WEBP)</label><input type="file" id="rimg" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+  <div class="field"><label for="rimg">이미지 (선택, 자동으로 줄여서 저장해요)</label><input type="file" id="rimg" accept="image/png,image/jpeg,image/webp,image/gif"></div>
   <div class="field"><label for="re">해설</label><textarea id="re" rows="2"></textarea></div>
   <div class="field"><label for="rtg">태그 (쉼표로 구분, 선택)</label><input id="rtg" autocomplete="off" placeholder="예: 정규화, 함수적 종속"></div>
   <div class="grid2"><div class="field"><label for="rd">난이도</label><select id="rd">${[1, 2, 3, 4, 5].map((d) => `<option ${d === 3 ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:44px"><input type="checkbox" id="ri" style="width:22px;height:22px"> 중요 문제로 표시</label></div></div>
@@ -537,7 +608,9 @@ function viewRegister() {
   };
   const recent = async () => {
     const box = document.getElementById('recentBox'); if (!box) return;
-    const { data, error } = await sb.from('questions').select('id,station_id,qtype,body,important').order('id', { ascending: false }).limit(6);
+    const ids = S.questions.map((q) => q.id).sort((a, b) => b - a).slice(0, 6);
+    const { data, error } = ids.length ? await sb.from('questions').select('id,station_id,qtype,body,important').in('id', ids) : { data: [] };
+    if (data) data.sort((a, b) => b.id - a.id);
     if (error) { box.textContent = '목록을 불러오지 못했어요.'; return; }
     const mine = (data || []).filter((q) => isMine(S.stations.find((x) => x.id === q.station_id)));
     box.innerHTML = mine.length ? mine.map((q) => `<div style="padding:8px 0;border-top:1px solid var(--line);line-height:1.5"><div class="xs mute">${esc(stationLabel(q.station_id))} · 객관식${q.important ? ' · ★' : ''}</div><div style="color:var(--text)">${esc(q.body.length > 60 ? q.body.slice(0, 60) + '…' : q.body)}</div></div>`).join('') : '아직 등록한 문제가 없어요.';
@@ -553,16 +626,12 @@ function viewRegister() {
     let imagePath = null;
     const file = document.getElementById('rimg').files[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) { document.getElementById('re2').textContent = '이미지는 5MB 이하만 올릴 수 있어요.'; return; }
-      const uid = S.session.user.id, ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
-      imagePath = `${uid}/${crypto.randomUUID()}.${ext}`;
-      const up = await sb.storage.from('question-images').upload(imagePath, file, { contentType: file.type });
-      if (up.error) { document.getElementById('re2').textContent = '이미지 업로드 실패: ' + up.error.message; return; }
+      try { imagePath = await imageToDataUrl(file); } catch (x) { document.getElementById('re2').textContent = x.message; return; }
     }
     const tags = document.getElementById('rtg').value.split(',').map((t) => t.trim()).filter(Boolean);
     const base = { qtype: 'choice', options: [1, 2, 3, 4].map((n) => document.getElementById('o' + n).value.trim()), answer: Number(document.querySelector('input[name=ans]:checked').value) };
     const row = { ...base, tags, image_path: imagePath, station_id: sid, body: document.getElementById('rb').value.trim(), explanation: document.getElementById('re').value.trim() || null, difficulty: Number(document.getElementById('rd').value), important: document.getElementById('ri').checked, source: 'manual', review_status: 'reviewed' };
-    const { data, error } = await sb.from('questions').insert(row).select('id,station_id,answer,difficulty,review_status').single();
+    const { data, error } = await sb.from('questions').insert(row).select('id,station_id,answer,difficulty,review_status,body').single();
     if (error) { document.getElementById('re2').textContent = error.message; return; }
     S.questions.push(data); document.getElementById('re2').textContent = '';
     ['rb', 're', 'o1', 'o2', 'o3', 'o4', 'rimg', 'rtg'].forEach((id) => { document.getElementById(id).value = ''; });
@@ -616,7 +685,7 @@ function viewCsv() {
         rows.push({ station_id: sid, qtype: 'choice', body: it.body, options: it.options, answer: it.answer, explanation: it.explanation || null, difficulty: it.difficulty, source: 'csv', review_status: 'reviewed' });
       }
       for (let i = 0; i < rows.length; i += 200) {
-        const got = unwrap(await sb.from('questions').insert(rows.slice(i, i + 200)).select('id,station_id,answer,difficulty,review_status'));
+        const got = unwrap(await sb.from('questions').insert(rows.slice(i, i + 200)).select('id,station_id,answer,difficulty,review_status,body'));
         S.questions.push(...got);
       }
       toast(`${rows.length}문제를 가져왔어요.`); location.hash = '#/';
@@ -643,7 +712,7 @@ async function toggleSharePanel(cid) {
     };
     box.querySelectorAll('[data-unshare]').forEach((x) => x.onclick = async () => {
       if (!confirm('이 계정의 공유를 해제할까요? 그 계정에 쌓인 풀이 기록은 남지만 문제는 더 이상 보이지 않아요.')) return;
-      const { error: er } = await sb.from('cert_shares').delete().eq('cert_id', cid).eq('user_id', x.dataset.unshare);
+      const { error: er } = await sb.rpc('unshare_cert', { p_cert_id: cid, p_user_id: x.dataset.unshare });
       if (er) return toast(er.message); toast('해제했어요.'); draw();
     });
   };
