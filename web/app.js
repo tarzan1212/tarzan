@@ -6,6 +6,7 @@ import { parseCSV, mapRows } from './csv.js';
 import { diagramUrl } from './diagrams.js';
 import { LESSONS } from './lessons.js';
 import { resourcesFor } from './resources.js';
+import { DETAIL } from './lessons-detail.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -303,18 +304,41 @@ function viewHome() {
 
 // ---------- 학습 ----------
 function lessonHtml(src) {
-  const out = []; let list = false;
-  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const out = []; let list = null, tbl = null, code = null;
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  const closeTbl = () => {
+    if (!tbl) return;
+    const [head, ...rows] = tbl;
+    out.push('<div class="tbl"><table><thead><tr>' + head.map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>'
+      + rows.map((r) => '<tr>' + r.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>');
+    tbl = null;
+  };
   for (const raw of src.trim().split('\n')) {
+    if (code) { if (raw.trim() === '~~~') { out.push('<pre>' + code.join('\n') + '</pre>'); code = null; } else code.push(esc(raw)); continue; }
     const ln = raw.trim();
-    if (!ln.startsWith('- ') && list) { out.push('</ul>'); list = false; }
+    if (ln === '~~~') { closeList(); closeTbl(); code = []; continue; }
+    const isTbl = ln.startsWith('|'), ul = ln.startsWith('- '), ol = /^\d+\.\s/.test(ln);
+    if (!isTbl) closeTbl();
+    if (!ul && list === 'ul') closeList();
+    if (!ol && list === 'ol') closeList();
     if (!ln) continue;
-    if (ln.startsWith('## ')) out.push(`<h3>${inline(ln.slice(3))}</h3>`);
-    else if (ln.startsWith('- ')) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(ln.slice(2))}</li>`); }
+    if (isTbl) {
+      const cells = ln.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+      (tbl = tbl || []).push(cells);
+    } else if (ln.startsWith('## ')) out.push(`<h3>${inline(ln.slice(3))}</h3>`);
+    else if (ln.startsWith('### ')) out.push(`<h4>${inline(ln.slice(4))}</h4>`);
+    else if (ul) { if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(ln.slice(2))}</li>`); }
+    else if (ol) { if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(ln.replace(/^\d+\.\s/, ''))}</li>`); }
     else if (ln.startsWith('! ')) out.push(`<div class="tip">${inline(ln.slice(2))}</div>`);
-    else out.push(`<p>${inline(ln)}</p>`);
+    else if (ln.startsWith('> ')) out.push(`<div class="ex">${inline(ln.slice(2))}</div>`);
+    else if (ln.startsWith('@ ')) {
+      const [name, ...cap] = ln.slice(2).split(' '), u = diagramUrl(name);
+      if (u) out.push(`<figure class="fig"><img src="${u}" alt="${esc(cap.join(' ') || name)}">${cap.length ? `<figcaption>${esc(cap.join(' '))}</figcaption>` : ''}</figure>`);
+    } else out.push(`<p>${inline(ln)}</p>`);
   }
-  if (list) out.push('</ul>');
+  closeList(); closeTbl();
   return out.join('');
 }
 function viewLearn() {
@@ -332,7 +356,8 @@ function viewLearn() {
   <div class="row" style="align-items:center;gap:8px"><a class="btn sm" href="#/">← 노선도</a><span class="mute small">${li + 1}과목 · ${esc(line ? line.name : '')}</span></div>
   <article class="card col lesson" style="--lc:${lineColor(li)}"><h1>${esc(st.name)}</h1>
   ${body ? lessonHtml(body) : '<p class="mute">이 역에는 아직 학습 내용이 없어요.</p>'}
-  <p class="xs mute" style="margin-top:8px">DAP 가이드의 단원 구성을 따라 시험 포인트 위주로 새로 정리한 요약입니다.</p></article>
+  ${DETAIL[st.name] ? '<div class="dhead">📖 상세 학습</div>' + lessonHtml(DETAIL[st.name]) : ''}
+  <p class="xs mute" style="margin-top:8px">DAP 가이드의 단원 구성을 따라 시험 포인트 위주로 새로 정리한 학습 자료입니다.</p></article>
   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri" id="lgo" ${stat.total ? '' : 'disabled'}>이 역 문제 풀기 (${stat.total})</button>
   ${prev ? `<a class="btn" href="#/learn?station=${prev.id}">← ${esc(prev.name)}</a>` : ''}${next ? `<a class="btn" href="#/learn?station=${next.id}">${esc(next.name)} →</a>` : ''}</div></div>`);
   document.getElementById('lgo').onclick = () => startRun(id);
